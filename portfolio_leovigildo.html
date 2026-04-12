@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Leovigildo Flores Campos | Financial Advisor</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Inter:wght@300;400;500;600&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --navy: #1a2744;
+    --navy-light: #243460;
+    --gold: #b8960c;
+    --gold-light: #d4af37;
+    --cream: #faf9f6;
+    --gray: #6b7280;
+    --light: #f3f4f6;
+    --white: #ffffff;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    color: var(--navy);
+    background: var(--white);
+    line-height: 1.6;
+  }
+
+  /* NAV */
+  nav {
+    position: fixed; top: 0; width: 100%; z-index: 100;
+    background: rgba(255,255,255,0.95);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid #e5e7eb;
+    padding: 0 5%;
+    display: flex; justify-content: space-between; align-items: center;
+    height: 64px;
+  }
+  .nav-logo {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.1rem; font-weight: 700;
+    color: var(--navy); letter-spacing: .5px;
+  }
+  .nav-logo span { color: var(--gold); }
+  .nav-links { display: flex; gap: 2rem; list-style: none; }
+  .nav-links a {
+    text-decoration: none; color: var(--gray);
+    font-size: .875rem; font-weight: 500;
+    transition: color .2s;
+  }
+  .nav-links a:hover { color: var(--gold); }
+
+  /* HERO */
+  .hero {
+    min-height: 100vh;
+    background: linear-gradient(135deg, var(--navy) 0%, var(--navy-light) 60%, #2d4a8a 100%);
+    display: flex; align-items: center; justify-content: center;
+    text-align: center; padding: 80px 5% 60px;
+    position: relative; overflow: hidden;
+  }
+  .hero::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.03'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  }
+  .hero-badge {
+    display: inline-block;
+    background: rgba(212,175,55,0.15);
+    border: 1px solid rgba(212,175,55,0.4);
+    color: var(--gold-light);
+    font-size: .75rem; font-weight: 600; letter-spacing: 2px;
+    text-transform: uppercase; padding: .4rem 1.2rem;
+    border-radius: 100px; margin-bottom: 1.5rem;
+  }
+  .hero h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(2.4rem, 5vw, 3.8rem);
+    color: var(--white); font-weight: 700; line-height: 1.15;
+    margin-bottom: 1rem;
+  }
+  .hero h1 span { color: var(--gold-light); }
+  .hero p {
+    color: rgba(255,255,255,0.75); font-size: 1.1rem;
+    max-width: 540px; margin: 0 auto 2.5rem; font-weight: 300;
+  }
+  .btn {
+    display: inline-block; text-decoration: none;
+    padding: .9rem 2.2rem; border-radius: 4px;
+    font-size: .95rem; font-weight: 600; transition: all .25s;
+    cursor: pointer; border: none;
+  }
+  .btn-gold {
+    background: var(--gold-light); color: var(--navy);
+  }
+  .btn-gold:hover { background: #c9a227; transform: translateY(-2px); box-shadow: 0 8px 24px rgba(212,175,55,0.35); }
+  .btn-outline {
+    background: transparent; color: var(--white);
+    border: 1.5px solid rgba(255,255,255,0.4);
+    margin-left: 1rem;
+  }
+  .btn-outline:hover { background: rgba(255,255,255,0.08); transform: translateY(-2px); }
+  .hero-stats {
+    display: flex; justify-content: center; gap: 3rem;
+    margin-top: 4rem; padding-top: 2.5rem;
+    border-top: 1px solid rgba(255,255,255,0.12);
+  }
+  .stat-num {
+    font-family: 'Playfair Display', serif;
+    font-size: 2rem; font-weight: 700; color: var(--gold-light);
+  }
+  .stat-label { font-size: .8rem; color: rgba(255,255,255,0.55); margin-top: .2rem; text-transform: uppercase; letter-spacing: 1px; }
+
+  /* SECTIONS */
+  section { padding: 90px 5%; }
+  .section-tag {
+    font-size: .75rem; font-weight: 700; letter-spacing: 2.5px;
+    text-transform: uppercase; color: var(--gold);
+    margin-bottom: .75rem;
+  }
+  .section-title {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(1.8rem, 3vw, 2.5rem); color: var(--navy);
+    margin-bottom: 1rem; line-height: 1.2;
+  }
+  .section-sub { color: var(--gray); max-width: 540px; }
+  .divider {
+    width: 48px; height: 3px;
+    background: linear-gradient(90deg, var(--gold), var(--gold-light));
+    border-radius: 2px; margin: 1.2rem 0 2rem;
+  }
+
+  /* ABOUT */
+  .about { background: var(--cream); }
+  .about-grid {
+    display: grid; grid-template-columns: 1fr 1.6fr;
+    gap: 5rem; align-items: center; max-width: 1100px; margin: 0 auto;
+  }
+  .about-img-wrap {
+    position: relative;
+  }
+  .about-avatar {
+    width: 100%; aspect-ratio: 3/4; border-radius: 6px;
+    background: linear-gradient(135deg, var(--navy) 0%, var(--navy-light) 100%);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .avatar-initials {
+    font-family: 'Playfair Display', serif;
+    font-size: 5rem; font-weight: 700; color: var(--gold-light);
+    opacity: .85;
+  }
+  .about-badge {
+    position: absolute; bottom: -16px; right: -16px;
+    background: var(--gold-light); color: var(--navy);
+    padding: 1rem 1.4rem; border-radius: 4px;
+    font-weight: 700; font-size: .85rem; text-align: center;
+    box-shadow: 0 8px 24px rgba(0,0,0,.12);
+  }
+  .about-badge span { display: block; font-size: 1.5rem; font-family: 'Playfair Display', serif; }
+  .about-text p { color: var(--gray); margin-bottom: 1rem; font-size: .98rem; }
+  .about-chips { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.5rem; }
+  .chip {
+    background: var(--white); border: 1px solid #e5e7eb;
+    color: var(--navy); font-size: .8rem; font-weight: 500;
+    padding: .35rem .9rem; border-radius: 100px;
+  }
+
+  /* SERVICES */
+  .services-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 1.5rem; max-width: 1100px; margin: 2.5rem auto 0;
+  }
+  .service-card {
+    background: var(--white); border: 1px solid #e5e7eb;
+    border-radius: 8px; padding: 2rem;
+    transition: all .25s;
+  }
+  .service-card:hover { transform: translateY(-4px); box-shadow: 0 12px 36px rgba(26,39,68,.08); border-color: var(--gold-light); }
+  .service-icon {
+    width: 48px; height: 48px; border-radius: 10px;
+    background: linear-gradient(135deg, var(--navy), var(--navy-light));
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.4rem; margin-bottom: 1.2rem;
+  }
+  .service-card h3 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.15rem; margin-bottom: .5rem;
+  }
+  .service-card p { color: var(--gray); font-size: .88rem; }
+
+  /* WHY */
+  .why { background: var(--navy); }
+  .why .section-title { color: var(--white); }
+  .why .section-tag { color: var(--gold-light); }
+  .why .section-sub { color: rgba(255,255,255,0.6); }
+  .why-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 2rem; max-width: 1100px; margin: 2.5rem auto 0;
+  }
+  .why-card {
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 8px; padding: 2rem;
+    text-align: center; transition: all .25s;
+  }
+  .why-card:hover { background: rgba(255,255,255,0.09); border-color: rgba(212,175,55,0.35); }
+  .why-icon { font-size: 2rem; margin-bottom: 1rem; }
+  .why-card h3 { color: var(--white); font-size: 1rem; font-weight: 600; margin-bottom: .5rem; }
+  .why-card p { color: rgba(255,255,255,0.55); font-size: .85rem; }
+
+  /* TESTIMONIALS */
+  .testimonials { background: var(--cream); }
+  .testimonials-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 1.5rem; max-width: 1100px; margin: 2.5rem auto 0;
+  }
+  .testimonial-card {
+    background: var(--white); border-radius: 8px;
+    padding: 2rem; border: 1px solid #e5e7eb;
+    position: relative;
+  }
+  .quote-mark {
+    font-family: 'Playfair Display', serif;
+    font-size: 4rem; color: var(--gold-light);
+    line-height: .6; margin-bottom: 1rem; opacity: .4;
+  }
+  .testimonial-card p { color: var(--gray); font-size: .9rem; font-style: italic; margin-bottom: 1.5rem; }
+  .testimonial-author { display: flex; align-items: center; gap: .75rem; }
+  .author-avatar {
+    width: 40px; height: 40px; border-radius: 50%;
+    background: var(--navy); display: flex; align-items: center;
+    justify-content: center; color: var(--gold-light);
+    font-weight: 700; font-size: .85rem;
+  }
+  .author-name { font-weight: 600; font-size: .9rem; color: var(--navy); }
+  .author-role { font-size: .78rem; color: var(--gray); }
+  .stars { color: var(--gold-light); font-size: .85rem; margin-bottom: .75rem; }
+
+  /* CONTACT */
+  .contact-wrap {
+    max-width: 700px; margin: 2.5rem auto 0;
+    background: var(--cream); border-radius: 10px;
+    padding: 3rem; border: 1px solid #e5e7eb;
+  }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  .form-group { display: flex; flex-direction: column; gap: .4rem; margin-bottom: 1rem; }
+  .form-group.full { grid-column: 1/-1; }
+  label { font-size: .8rem; font-weight: 600; color: var(--navy); letter-spacing: .5px; }
+  input, textarea, select {
+    border: 1.5px solid #e5e7eb; border-radius: 4px;
+    padding: .75rem 1rem; font-size: .9rem;
+    font-family: 'Inter', sans-serif; color: var(--navy);
+    background: var(--white); transition: border-color .2s;
+    outline: none;
+  }
+  input:focus, textarea:focus, select:focus { border-color: var(--gold); }
+  textarea { min-height: 120px; resize: vertical; }
+  .contact-info { display: flex; gap: 2rem; margin-top: 1.5rem; flex-wrap: wrap; }
+  .contact-item { display: flex; align-items: center; gap: .5rem; color: var(--gray); font-size: .85rem; }
+  .contact-item span:first-child { font-size: 1rem; }
+
+  /* FOOTER */
+  footer {
+    background: var(--navy); color: rgba(255,255,255,0.5);
+    text-align: center; padding: 2rem 5%;
+    font-size: .82rem;
+  }
+  footer a { color: var(--gold-light); text-decoration: none; }
+
+  /* ANIMATE */
+  .fade-in { opacity: 0; transform: translateY(24px); transition: opacity .6s ease, transform .6s ease; }
+  .fade-in.visible { opacity: 1; transform: translateY(0); }
+
+  @media (max-width: 768px) {
+    .about-grid { grid-template-columns: 1fr; gap: 2.5rem; }
+    .about-badge { right: 0; }
+    .form-grid { grid-template-columns: 1fr; }
+    .hero-stats { gap: 1.5rem; }
+    .nav-links { display: none; }
+    .btn-outline { margin-left: 0; margin-top: .75rem; display: block; }
+  }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">L<span>.</span>Flores</div>
+  <ul class="nav-links">
+    <li><a href="#about">About</a></li>
+    <li><a href="#services">Services</a></li>
+    <li><a href="#why">Why Me</a></li>
+    <li><a href="#testimonials">Testimonials</a></li>
+    <li><a href="#contact">Contact</a></li>
+  </ul>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div>
+    <div class="hero-badge">Certified Financial Advisor</div>
+    <h1>Your Financial Future,<br><span>Expertly Guided</span></h1>
+    <p>I help individuals and families build lasting wealth through personalized, strategic financial planning built on trust and results.</p>
+    <a href="#contact" class="btn btn-gold">Book a Consultation</a>
+    <a href="#services" class="btn btn-outline">View Services</a>
+    <div class="hero-stats">
+      <div>
+        <div class="stat-num">15+</div>
+        <div class="stat-label">Years Experience</div>
+      </div>
+      <div>
+        <div class="stat-num">300+</div>
+        <div class="stat-label">Clients Served</div>
+      </div>
+      <div>
+        <div class="stat-num">$120M+</div>
+        <div class="stat-label">Assets Managed</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ABOUT -->
+<section class="about" id="about">
+  <div class="about-grid">
+    <div class="about-img-wrap fade-in">
+      <div class="about-avatar">
+        <div class="avatar-initials">LFC</div>
+      </div>
+      <div class="about-badge">
+        <span>CFP®</span>
+        Certified
+      </div>
+    </div>
+    <div class="fade-in">
+      <p class="section-tag">About Me</p>
+      <h2 class="section-title">Leovigildo Flores Campos</h2>
+      <div class="divider"></div>
+      <div class="about-text">
+        <p>With over 15 years of experience in financial advisory, I specialize in crafting personalized strategies that align with your goals — whether you're planning for retirement, growing your investments, or protecting your family's future.</p>
+        <p>Based in León, Guanajuato, I've built long-term relationships with clients across Mexico, guiding them through every financial milestone with clarity, discipline, and integrity.</p>
+        <p>My approach is simple: understand your life, understand your goals, and build a plan that works — today and for decades to come.</p>
+      </div>
+      <div class="about-chips">
+        <span class="chip">Investment Planning</span>
+        <span class="chip">Retirement Strategies</span>
+        <span class="chip">Tax Optimization</span>
+        <span class="chip">Risk Management</span>
+        <span class="chip">Estate Planning</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SERVICES -->
+<section id="services">
+  <div style="max-width:1100px;margin:0 auto">
+    <div class="fade-in">
+      <p class="section-tag">What I Offer</p>
+      <h2 class="section-title">Financial Services Tailored to You</h2>
+      <div class="divider"></div>
+      <p class="section-sub">Every client is unique. My services are designed to meet you where you are and take you where you want to be.</p>
+    </div>
+    <div class="services-grid">
+      <div class="service-card fade-in">
+        <div class="service-icon">📈</div>
+        <h3>Investment Planning</h3>
+        <p>Build a diversified portfolio aligned with your risk profile and long-term growth objectives.</p>
+      </div>
+      <div class="service-card fade-in">
+        <div class="service-icon">🏦</div>
+        <h3>Retirement Planning</h3>
+        <p>Secure a comfortable retirement with strategies that maximize your savings and minimize tax exposure.</p>
+      </div>
+      <div class="service-card fade-in">
+        <div class="service-icon">🛡️</div>
+        <h3>Wealth Protection</h3>
+        <p>Safeguard your assets and your family's financial security through smart insurance and risk planning.</p>
+      </div>
+      <div class="service-card fade-in">
+        <div class="service-icon">📋</div>
+        <h3>Estate Planning</h3>
+        <p>Ensure your legacy is preserved and transferred to loved ones efficiently and according to your wishes.</p>
+      </div>
+      <div class="service-card fade-in">
+        <div class="service-icon">💰</div>
+        <h3>Tax Optimization</h3>
+        <p>Reduce your tax burden legally and strategically, keeping more of what you earn working for you.</p>
+      </div>
+      <div class="service-card fade-in">
+        <div class="service-icon">🎯</div>
+        <h3>Financial Goal Setting</h3>
+        <p>Define clear, achievable financial milestones with a structured roadmap and regular progress reviews.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- WHY ME -->
+<section class="why" id="why">
+  <div style="max-width:1100px;margin:0 auto">
+    <div class="fade-in">
+      <p class="section-tag">Why Choose Me</p>
+      <h2 class="section-title">A Trusted Partner in Your Financial Journey</h2>
+      <div class="divider" style="background:linear-gradient(90deg,var(--gold-light),#c9a227)"></div>
+      <p class="section-sub">I bring more than expertise — I bring commitment to every client relationship.</p>
+    </div>
+    <div class="why-grid">
+      <div class="why-card fade-in">
+        <div class="why-icon">🤝</div>
+        <h3>Client-First Approach</h3>
+        <p>Your goals come first. Every recommendation is made with your best interests — not commissions — in mind.</p>
+      </div>
+      <div class="why-card fade-in">
+        <div class="why-icon">🔍</div>
+        <h3>Transparent Advice</h3>
+        <p>No jargon, no hidden fees. I explain every strategy in plain language so you always know where you stand.</p>
+      </div>
+      <div class="why-card fade-in">
+        <div class="why-icon">📊</div>
+        <h3>Data-Driven Decisions</h3>
+        <p>Every plan is backed by rigorous analysis, market research, and proven financial principles.</p>
+      </div>
+      <div class="why-card fade-in">
+        <div class="why-icon">🌱</div>
+        <h3>Long-Term Thinking</h3>
+        <p>I build relationships and plans that last decades — not just until the next market cycle.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- TESTIMONIALS -->
+<section class="testimonials" id="testimonials">
+  <div style="max-width:1100px;margin:0 auto">
+    <div class="fade-in" style="text-align:center">
+      <p class="section-tag">Testimonials</p>
+      <h2 class="section-title">What My Clients Say</h2>
+      <div class="divider" style="margin:1.2rem auto 2rem"></div>
+    </div>
+    <div class="testimonials-grid">
+      <div class="testimonial-card fade-in">
+        <div class="quote-mark">"</div>
+        <div class="stars">★★★★★</div>
+        <p>Leovigildo completely transformed how I think about money. His retirement plan gave me peace of mind I never thought I'd have at 45. Truly exceptional.</p>
+        <div class="testimonial-author">
+          <div class="author-avatar">MR</div>
+          <div>
+            <div class="author-name">Miguel Ramírez</div>
+            <div class="author-role">Business Owner, León</div>
+          </div>
+        </div>
+      </div>
+      <div class="testimonial-card fade-in">
+        <div class="quote-mark">"</div>
+        <div class="stars">★★★★★</div>
+        <p>He took the time to truly understand our family's situation before recommending anything. His approach is personal, professional, and the results speak for themselves.</p>
+        <div class="testimonial-author">
+          <div class="author-avatar">SV</div>
+          <div>
+            <div class="author-name">Sandra Vargas</div>
+            <div class="author-role">Engineer, Guadalajara</div>
+          </div>
+        </div>
+      </div>
+      <div class="testimonial-card fade-in">
+        <div class="quote-mark">"</div>
+        <div class="stars">★★★★★</div>
+        <p>I've worked with several advisors over the years, but none as thorough or as honest as Leovigildo. My portfolio has grown consistently for 7 years straight.</p>
+        <div class="testimonial-author">
+          <div class="author-avatar">JM</div>
+          <div>
+            <div class="author-name">Jorge Medina</div>
+            <div class="author-role">Doctor, CDMX</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CONTACT -->
+<section id="contact">
+  <div style="max-width:1100px;margin:0 auto;text-align:center">
+    <div class="fade-in">
+      <p class="section-tag">Get in Touch</p>
+      <h2 class="section-title">Book Your Free Consultation</h2>
+      <div class="divider" style="margin:1.2rem auto 2rem"></div>
+      <p class="section-sub" style="margin:0 auto">Ready to take control of your financial future? Let's talk. No obligation, no pressure — just clarity.</p>
+    </div>
+    <div class="contact-wrap fade-in">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>FIRST NAME</label>
+          <input type="text" placeholder="Miguel"/>
+        </div>
+        <div class="form-group">
+          <label>LAST NAME</label>
+          <input type="text" placeholder="Ramírez"/>
+        </div>
+        <div class="form-group">
+          <label>EMAIL</label>
+          <input type="email" placeholder="miguel@email.com"/>
+        </div>
+        <div class="form-group">
+          <label>PHONE</label>
+          <input type="tel" placeholder="+52 477 000 0000"/>
+        </div>
+        <div class="form-group full">
+          <label>AREA OF INTEREST</label>
+          <select>
+            <option value="">Select a service...</option>
+            <option>Investment Planning</option>
+            <option>Retirement Planning</option>
+            <option>Wealth Protection</option>
+            <option>Estate Planning</option>
+            <option>Tax Optimization</option>
+            <option>General Consultation</option>
+          </select>
+        </div>
+        <div class="form-group full">
+          <label>MESSAGE</label>
+          <textarea placeholder="Tell me a little about your financial goals..."></textarea>
+        </div>
+      </div>
+      <button class="btn btn-gold" style="width:100%;margin-top:.5rem;font-size:1rem;padding:1rem">Send Message</button>
+      <div class="contact-info">
+        <div class="contact-item"><span>📍</span><span>León, Guanajuato, México</span></div>
+        <div class="contact-item"><span>📧</span><span>leovigildo@floresfinancial.mx</span></div>
+        <div class="contact-item"><span>📞</span><span>+52 477 000 0000</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <p>© 2026 Leovigildo Flores Campos · Financial Advisor · All rights reserved.</p>
+  <p style="margin-top:.5rem">Designed with care · <a href="#contact">Contact</a></p>
+</footer>
+
+<script>
+  const obs = new IntersectionObserver(entries => {
+    entries.forEach((e, i) => {
+      if (e.isIntersecting) {
+        setTimeout(() => e.target.classList.add('visible'), i * 80);
+        obs.unobserve(e.target);
+      }
+    });
+  }, { threshold: 0.12 });
+  document.querySelectorAll('.fade-in').forEach(el => obs.observe(el));
+</script>
+</body>
+</html>
