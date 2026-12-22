@@ -1,4 +1,4 @@
-import {request,pages,sample} from "./pages.js"
+import { request, pages as demo } from "./pages.js";
 import { useEffect, useState, useMemo } from "react";
 import {
   Search,
@@ -51,7 +51,6 @@ const groups = {
   Salud: "AE AF AG AH AI AJ alert",
   Técnicos:
     "E change trend signal signalDate rsi hist fast slow ema50 ema200 stoch vol atr",
-
 };
 const labels = {
   A: "Balde",
@@ -191,7 +190,7 @@ export default function Picks({
       } catch {
         if (active) setSyncError(true);
       }
-      if (active) timer = setTimeout(sync, 8000);
+      if (active) timer = setTimeout(sync, 20000);
     }
     sync();
     return () => {
@@ -201,13 +200,30 @@ export default function Picks({
   }, [auto]);
 
   useEffect(() => {
-    request("/api/picks")
-      .then((r) => r.json())
-      .then((a) => {
-        if (!Array.isArray(a)) throw Error();
-        Rows(a);
-      })
-      .catch(() => ErrorMsg("No se pudo abrir la muestra."));
+    let stopped = false,
+      retry;
+    function loadRows() {
+      request("/api/picks")
+        .then((r) => r.json())
+        .then((a) => {
+          if (!Array.isArray(a)) throw Error();
+          if (!stopped) {
+            Rows(a);
+            ErrorMsg("");
+          }
+        })
+        .catch(() => {
+          if (!stopped) {
+            ErrorMsg("Conectando con el radar…");
+            retry = setTimeout(loadRows, 10000);
+          }
+        });
+    }
+    loadRows();
+    return () => {
+      stopped = true;
+      clearTimeout(retry);
+    };
   }, []);
   useEffect(() => {
     localStorage.setItem("picks-stars", JSON.stringify(favorites));
@@ -415,13 +431,15 @@ export default function Picks({
   const [filtersOpen, showFilters] = useState(false);
   const [statsOpen, showStats] = useState(false);
   const activeFilters = Object.keys(criteria).filter((k) => criteria[k]);
-  const status = pages ? "Muestra SEC" : syncError
-    ? "Sin conexión"
-    : !auto
-      ? "Vista en pausa"
-      : radar.retryAt > Date.now()
-        ? "Reintentando"
-        : "Escaneo activo";
+  const status = demo
+    ? "Muestra SEC"
+    : syncError
+      ? "Sin conexión"
+      : !auto
+        ? "Vista en pausa"
+        : radar.retryAt > Date.now()
+          ? "Reintentando"
+          : "Escaneo activo";
   return (
     <div className="picks">
       <div className="pickhead">
@@ -458,8 +476,7 @@ export default function Picks({
             GAAP compatible.
           </p>
           <p>
-            El
-            estimado combina hasta 3 señales de calidad, 4 de precio y 3 de
+            El estimado combina hasta 3 señales de calidad, 4 de precio y 3 de
             salud con los datos disponibles, incluidos históricos. AQR, valor
             justo, etiqueta de analistas y salud global permanecen como
             referencia. El objetivo medio de Yahoo se muestra por separado. Para
@@ -484,20 +501,26 @@ export default function Picks({
             rojo desfavorable, ámbar precaución. Las alertas contables requieren
             revisión.
           </p>
-          {!pages && <p>
-            El servidor recorre los 1,000 símbolos en lotes aunque cambies de
-            pantalla. Intenta renovar cierres y tendencias cada tres minutos.
-            Las velas completas e informes se consultan en otra cola. La vista
-            prioriza los diez visibles. Pausar vista no detiene el servidor. Las
-            flechas ordenan todos los resultados antes de paginar. Los filtros
-            técnicos exigen consultas válidas de los últimos 15 minutos, que
-            pueden incluir cierres de sesiones anteriores. Precio relativo no es
-            el precio en USD. Descuento agrupa barata y muy barata. Los puntajes
-            parciales se excluyen del mínimo si no tienen diez criterios.
-          </p>}
+          {!demo && (
+            <p>
+              El servidor recorre los 1,000 símbolos en lotes aunque cambies de
+              pantalla. Intenta renovar cierres y tendencias cada tres minutos.
+              Las velas completas e informes se consultan en otra cola. La vista
+              prioriza los diez visibles. Pausar vista no detiene el servidor.
+              Las flechas ordenan todos los resultados antes de paginar. Los
+              filtros técnicos exigen consultas válidas de los últimos 15
+              minutos, que pueden incluir cierres de sesiones anteriores. Precio
+              relativo no es el precio en USD. Descuento agrupa barata y muy
+              barata. Los puntajes parciales se excluyen del mínimo si no tienen
+              diez criterios.
+            </p>
+          )}
         </div>
       )}
-      {statsOpen && pages && <p>21 empresas · Estados históricos SEC y precios simulados.</p>}{statsOpen && !pages && (
+      {statsOpen && demo && (
+        <p>21 empresas · Estados históricos SEC y precios simulados.</p>
+      )}
+      {statsOpen && !demo && (
         <div className="coverage">
           <span>
             Precios recientes <b>{radar.ready ?? "—"} / 1,000</b>
@@ -781,7 +804,6 @@ export default function Picks({
           "Archivo original · 17 dic 2026"
         ) : (
           <>
-            
             <span>≈ Estimación</span>
             <span className="green">● Favorable</span>
             <span className="mid">● Cautela</span>

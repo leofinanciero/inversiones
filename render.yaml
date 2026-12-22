@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: pulso-leofinanciero
+    runtime: node
+    plan: free
+    rootDir: terminal
+    buildCommand: npm ci --include=dev && npm test && npm run build
+    startCommand: node server/index.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: PUBLIC_ORIGIN
+        value: https://leofinanciero.github.io
+      - key: SEC_USER_AGENT
+        value: Pulso/1.0 (https://github.com/leofinanciero/inversiones)

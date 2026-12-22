@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { readFileSync, existsSync } from "node:fs";
 import { WebSocketServer } from "ws";
-import { createServer as vite } from "vite";
+import { production, accepts, quota, send, serve } from "./public.js";
 if (existsSync(".env")) process.loadEnvFile();
 const cache = new Map(),
   frames = {
@@ -17,6 +17,7 @@ const cache = new Map(),
 function memo(k, ttl, fn) {
   if (cache.get(k)?.until > Date.now()) return cache.get(k).value;
   if (cache.size > 300) cache.delete(cache.keys().next().value);
+  if (production && cache.size >= 110) cache.delete(cache.keys().next().value);
   const value = fn();
   cache.set(k, { value, until: Date.now() + ttl });
   return value;
@@ -138,56 +139,101 @@ async function api(path, s) {
   return { ...d, bars: d.bars?.slice(-740) };
 }
 const valid = (s) => /^[A-Z0-9^][A-Z0-9.^=-]{0,19}$/.test(s);
-const app = await vite({
-  configLoader: "native",
-  server: {
-    fs: {
-      deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/.pulso/**"],
-    },
-    middlewareMode: true,
-    hmr: false,
-  },
-  appType: "spa",
-});
+const app = production
+  ? null
+  : await (
+      await import("vite")
+    ).createServer({
+      configLoader: "native",
+      server: {
+        fs: {
+          deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/.pulso/**"],
+        },
+        middlewareMode: true,
+        hmr: false,
+      },
+      appType: "spa",
+    });
 const server = createServer(async (req, res) => {
-  const u = new URL(req.url, "http://localhost"),
-    s = u.searchParams.get("symbol");
-  if (u.pathname.startsWith("/api/")) {
-    res.setHeader("Content-Type", "application/json");
-    return res.end(
-      JSON.stringify(
-        ["/api/picks", "/api/radar"].includes(u.pathname) || valid(s || "")
-          ? await api(u.pathname, s).catch(() => ({
-              error: "No se pudo recuperar el informe.",
-            }))
-          : { error: "Símbolo inválido" },
-      ),
-    );
+  res.setHeader("Vary", "Origin, Accept-Encoding");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  if (!accepts(req)) return res.writeHead(403).end();
+  if (req.headers.origin)
+    res.setHeader("Access-Control-Allow-Origin", req.headers.origin);
+  if (req.method === "OPTIONS")
+    return res
+      .writeHead(204, { "Access-Control-Allow-Methods": "GET, OPTIONS" })
+      .end();
+  if (production && req.method !== "GET") return res.writeHead(405).end();
+  let u;
+  try {
+    u = new URL(req.url, "http://localhost");
+  } catch {
+    return res.writeHead(400).end();
   }
+  const path = u.pathname,
+    s = u.searchParams.get("symbol");
+  if (path === "/health")
+    return send(
+      res,
+      JSON.stringify({ service: "pulso", assets: allPicks.length }),
+    );
+  if (path.startsWith("/api/")) {
+    if (!quota(req)) return res.writeHead(429).end();
+    if (
+      !["/api/picks", "/api/radar"].includes(path) &&
+      (![
+        "/api/chart",
+        "/api/info",
+        "/api/monitor",
+        "/api/news",
+        "/api/cached",
+      ].includes(path) ||
+        !valid(s || ""))
+    )
+      return res.writeHead(400).end();
+    const result = await api(path, s).catch(() => ({
+      error: "No se pudo recuperar el informe.",
+    }));
+    res.setHeader("Cache-Control", "no-store");
+    return send(res, JSON.stringify(result));
+  }
+  if (production) return serve(path, res);
   app.middlewares(req, res);
 });
-new WebSocketServer({ server, path: "/prices", maxPayload: 512 }).on(
-  "connection",
-  (ws) => {
-    let timer,
-      version = 0;
-    ws.on("message", (msg) => {
-      const [s, t] = String(msg).split("|");
-      if (!valid(s) || !Object.hasOwn(frames, t)) return;
-      clearInterval(timer);
-      const id = ++version;
-      async function push() {
-        const data = await market(s, t);
-        if (id === version && ws.readyState === 1)
-          ws.send(JSON.stringify(data));
-      }
-      push();
-      timer = setInterval(push, 20000);
-    });
-    ws.on("close", () => clearInterval(timer));
+const sockets = new WebSocketServer({
+  server,
+  path: "/prices",
+  maxPayload: 512,
+  verifyClient: ({ req }) => accepts(req) && quota(req, 3),
+});
+sockets.on("connection", (ws, req) => {
+  if (production && sockets.clients.size > 150) return ws.close(1013);
+  let timer,
+    version = 0;
+  ws.on("message", (msg) => {
+    if (!quota(req, 3)) return ws.close(1008);
+    const [s, t] = String(msg).split("|");
+    if (!valid(s) || !Object.hasOwn(frames, t)) return;
+    clearInterval(timer);
+    const id = ++version;
+    async function push() {
+      if (ws.bufferedAmount > 500000) return;
+      const data = await market(s, t).catch(() => ({
+        error: "Proveedor no disponible",
+      }));
+      if (id === version && ws.readyState === 1) ws.send(JSON.stringify(data));
+    }
+    push();
+    timer = setInterval(push, 20000);
+  });
+  ws.on("close", () => clearInterval(timer));
+});
+server.listen(
+  Number(process.env.PORT || 5173),
+  production && process.env.RENDER ? "0.0.0.0" : "127.0.0.1",
+  () => {
+    console.log("Pulso", server.address().port);
+    if (process.env.DISABLE_SCAN !== "1") radar.start();
   },
 );
-server.listen(5173, "127.0.0.1", () => {
-  console.log("Pulso http://127.0.0.1:5173");
-  radar.start();
-});

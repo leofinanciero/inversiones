@@ -1,4 +1,4 @@
-import {request,pages,sample} from "./pages.js"
+import { request, pages, sample, stream, hosted } from "./pages.js";
 import { memo, useState as state, useEffect, useMemo, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -73,6 +73,7 @@ const get = (s, k = "chart") =>
     .then((r) => r.json())
     .catch(() => ({ error: "Sin conexión" }));
 function persist(k, init) {
+  if (!pages && ["levels", "orders", "alerts"].includes(k)) k = "market-" + k;
   const [v, set] = state<any>(
     () => JSON.parse(localStorage.getItem(k) || "null") ?? init,
   );
@@ -115,7 +116,13 @@ const Strip = memo(
             return (
               <button
                 key={key}
-                title={data.demo ? "Histórico" : pages?"Simulación":"Yahoo · diario"}
+                title={
+                  data.demo
+                    ? "Histórico"
+                    : pages
+                      ? "Simulación"
+                      : "Yahoo · diario"
+                }
                 onClick={() => select(key)}
                 className={key === s ? "chosen" : ""}
               >
@@ -255,7 +262,9 @@ function App() {
     [hover, H] = state<any>(),
     [draw, W] = state(false),
     [full, F] = state(false),
-    [tab, B] = state(pages && location.search === "?monitor" ? "Monitor" : "Indicadores"),
+    [tab, B] = state(
+      location.search === "?monitor" ? "Monitor" : "Indicadores",
+    ),
     [months, Y] = state(6),
     [notice, N] = state(""),
     [sound, A] = state(false),
@@ -303,7 +312,7 @@ function App() {
     let stop = false,
       id;
     function connect() {
-      const ws = new WebSocket("ws://" + location.host + "/prices");
+      const ws = new WebSocket(stream.href);
       ws.onopen = () => ws.send(key);
       ws.onmessage = (e) => {
         if (!stop) {
@@ -321,11 +330,19 @@ function App() {
       };
       return ws;
     }
-    if(pages){O(false);D(sample(s));return}
+    if (pages) {
+      O(false);
+      D(sample(s));
+      return;
+    }
     let socket = connect();
+    let ping = setInterval(() => {
+      if (socket.readyState === 1) socket.send("ping");
+    }, 60000);
     return () => {
       stop = true;
       clearTimeout(id);
+      clearInterval(ping);
       socket.close();
     };
   }, [key]);
@@ -341,13 +358,18 @@ function App() {
   useEffect(() => {
     let active = true;
 
+    let retry;
     async function load() {
       const result = await get(s, "info");
-      if (active) I(result);
+      if (active) {
+        I(result);
+        if (result.error === "Sin conexión") retry = setTimeout(load, 15000);
+      }
     }
     load();
     const timer = setInterval(load, 3600000);
     return () => {
+      clearTimeout(retry);
       active = false;
       clearInterval(timer);
     };
@@ -589,7 +611,39 @@ function App() {
   const Icon = long ? ArrowUpRight : ArrowDownRight;
   return (
     <>
-      {pages&&<div style={{background:"#513705",color:"#ffdf99",padding:"10px",textAlign:"center",position:"sticky",top:0,zIndex:50}}><a style={{textDecoration:"underline"}} href="./">← Mercado</a> · Precios, señales y resultados ficticios · Informes históricos SEC</div>}
+      {pages && (
+        <div
+          style={{
+            background: "#513705",
+            color: "#ffdf99",
+            padding: "10px",
+            textAlign: "center",
+            position: "sticky",
+            top: 0,
+            zIndex: 50,
+          }}
+        >
+          <a style={{ textDecoration: "underline" }} href="./">
+            ← Mercado
+          </a>{" "}
+          · Precios, señales y resultados ficticios · Informes históricos SEC
+        </div>
+      )}
+      {hosted && !pages && (
+        <div style={{ textAlign: "center", padding: 8, background: "#152336" }}>
+          <a href="./" style={{ color: "#45e1b4" }}>
+            ← Mercado
+          </a>{" "}
+          ·{" "}
+          {offline
+            ? "Reconectando…"
+            : data.error
+              ? "Proveedor sin datos"
+              : !data.at
+                ? "Iniciando servidor, puede tardar un minuto…"
+                : "Datos de mercado con posible retraso · Operaciones simuladas"}
+        </div>
+      )}
       <header>
         <div className="brand">
           <Activity size={30} strokeWidth={3} />
@@ -699,8 +753,15 @@ function App() {
                 : data.demo
                   ? "Histórico · 1D"
                   : data.at
-                    ? pages?"Simulación": "Yahoo · " + new Date(data.at).toLocaleTimeString()
-                    : "Conectando"}
+                    ? pages
+                      ? "Simulación"
+                      : "Yahoo · " +
+                        (data.marketTime
+                          ? date(data.marketTime)
+                          : "hora sin confirmar")
+                    : data.error
+                      ? "Sin datos"
+                      : "Conectando"}
             </span>
           </div>
           <Summary
@@ -711,23 +772,25 @@ function App() {
             selectPeriod={selectPeriod}
           />
           <div className="tools">
-            {(pages?["1D"]:["1m", "5m", "15m", "1h", "4h", "1D", "1W"]).map((v) => (
-              <button
-                key={v}
-                className={v === (data.t || t) ? "on" : ""}
-                onClick={() => {
-                  Period("Reciente");
-                  reset((n) => n + 1);
-                  if (v !== t) {
-                    D({});
-                    H(null);
-                    T(v);
-                  }
-                }}
-              >
-                {v}
-              </button>
-            ))}
+            {(pages ? ["1D"] : ["1m", "5m", "15m", "1h", "4h", "1D", "1W"]).map(
+              (v) => (
+                <button
+                  key={v}
+                  className={v === (data.t || t) ? "on" : ""}
+                  onClick={() => {
+                    Period("Reciente");
+                    reset((n) => n + 1);
+                    if (v !== t) {
+                      D({});
+                      H(null);
+                      T(v);
+                    }
+                  }}
+                >
+                  {v}
+                </button>
+              ),
+            )}
             <i />
             <button onClick={() => M("Indicadores y reglas")}>
               <SlidersHorizontal />
