@@ -1,0 +1,266 @@
+import { readFileSync, writeFileSync, renameSync } from "node:fs";
+import { marketSnapshot } from "./yahoo.js";
+import { qualityHistory, qualityAt } from "./quality.js";
+const symbols = JSON.parse(readFileSync("data/sec-symbols.json"));
+const concepts = {
+  sales: [
+    "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "Revenues",
+    "SalesRevenueNet",
+    "RevenueFromContractWithCustomerIncludingAssessedTax",
+  ],
+  gross: ["GrossProfit"],
+  cost: ["CostOfRevenue", "CostOfGoodsAndServicesSold", "CostOfGoodsSold"],
+  operating: ["OperatingIncomeLoss"],
+  net: ["NetIncomeLoss", "ProfitLoss"],
+  cash: [
+    "NetCashProvidedByUsedInOperatingActivities",
+    "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations",
+  ],
+  capex: [
+    "PaymentsToAcquirePropertyPlantAndEquipment",
+    "PaymentsToAcquireProductiveAssets",
+    "PaymentsToAcquirePropertyPlantAndEquipmentAndIntangibleAssets",
+  ],
+  assets: ["Assets"],
+  liabilities: ["Liabilities"],
+  equity: [
+    "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+    "StockholdersEquity",
+  ],
+};
+const days = (a, b) => (Date.parse(a) - Date.parse(b)) / 86400000;
+const valid = (x) => Number.isFinite(x);
+const diff = (a, b) => (valid(a) && valid(b) ? a - b : null);
+const ratio = (a, b) => (valid(a) && valid(b) && b !== 0 ? a / b : null);
+export function calculate(values) {
+  const {
+    sales,
+    gross,
+    operating,
+    net,
+    assets,
+    liabilities,
+    cash,
+    capex,
+    cap,
+    shares,
+  } = values;
+  const equity = diff(assets, liabilities),
+    free = diff(cash, capex),
+    price = ratio(cap, shares),
+    eps = ratio(net, shares),
+    book = ratio(equity, shares);
+  return {
+    ...values,
+    equity,
+    free,
+    price,
+    other: diff(operating, net),
+    grossMargin: ratio(gross, sales),
+    operatingMargin: ratio(operating, sales),
+    netMargin: ratio(net, sales),
+    roa: ratio(net, assets),
+    roe: ratio(net, equity),
+    leverage: ratio(liabilities, assets),
+    fcfMargin: ratio(free, sales),
+    yield: ratio(free, cap),
+    eps,
+    pe: ratio(price, eps),
+    book,
+    pb: ratio(price, book),
+    ps: ratio(cap, sales),
+  };
+}
+export function statements(doc) {
+  const facts = doc.facts["us-gaap"];
+  if (!facts) throw Error("GAAP");
+  const sets = Object.fromEntries(
+    Object.entries(concepts).map(([k, tags]) => [
+      k,
+      tags.flatMap((tag) =>
+        (facts[tag]?.units?.USD || [])
+          .filter((v) => /^10-[KQ](\/A)?$/.test(v.form) && valid(v.val))
+          .map((v) => ({ ...v, tag })),
+      ),
+    ]),
+  );
+  const sort = (a, b) =>
+    b.end.localeCompare(a.end) ||
+    b.filed.localeCompare(a.filed) ||
+    a.start.localeCompare(b.start);
+  const flows = [...sets.sales, ...sets.net]
+    .filter((v) => v.start && days(v.end, v.start) > 70)
+    .sort(sort);
+  const annual = flows.find(
+    (v) =>
+      v.form.startsWith("10-K") &&
+      days(v.end, v.start) >= 350 &&
+      days(v.end, v.start) < 380,
+  );
+  if (!annual) throw Error("Sin ejercicio");
+  const current = flows.find(
+    (v) =>
+      v.end > annual.end &&
+      days(v.start, annual.end) === 1 &&
+      v.form.startsWith("10-Q"),
+  );
+  const annualLink = (v) =>
+    "https://www.sec.gov/Archives/edgar/data/" +
+    Number(doc.cik) +
+    "/" +
+    v.accn.replaceAll("-", "") +
+    "/" +
+    v.accn +
+    "-index.html";
+  function build(report) {
+    const interim = report !== annual;
+    const provenance = {};
+    const values = {};
+    for (const key of Object.keys(sets)) {
+      const list = sets[key];
+      const instant = ["assets", "liabilities", "equity"].includes(key);
+      const pick = (ref) =>
+        list.find(
+          (x) =>
+            x.accn === ref.accn &&
+            x.end === ref.end &&
+            (instant || x.start === ref.start),
+        );
+      const recent = pick(report);
+      if (!recent) {
+        values[key] = null;
+        continue;
+      }
+      if (interim && !instant) {
+        const full = pick(annual);
+        const prior = list.find(
+          (x) =>
+            x.accn === report.accn &&
+            x.start === annual.start &&
+            Math.abs(days(report.end, x.end) - 365) <= 9,
+        );
+        values[key] = full && prior ? full.val + recent.val - prior.val : null;
+        if (full && prior)
+          provenance[key] = [full.tag, recent.tag, prior.tag]
+            .filter((k, i, a) => a.indexOf(k) === i)
+            .join(" · ");
+      } else {
+        values[key] = recent.val;
+        provenance[key] = recent.tag;
+      }
+    }
+    if (values.gross == null && values.cost != null) {
+      values.gross = diff(values.sales, values.cost);
+      provenance.gross = "Ingresos − " + provenance.cost;
+    }
+    if (values.liabilities == null && values.equity != null) {
+      values.liabilities = diff(values.assets, values.equity);
+      provenance.liabilities = "Activos − " + provenance.equity;
+    }
+    return {
+      end: report.end,
+      filed: report.filed,
+      form: report.form,
+      url: annualLink(report),
+      provenance,
+      values,
+    };
+  }
+  const shares =
+    doc.facts.dei?.EntityCommonStockSharesOutstanding?.units?.shares
+      ?.filter((x) => /^10-[QK]/.test(x.form) && x.val > 0)
+      .sort((a, b) => b.end.localeCompare(a.end))[0];
+  return {
+    history: qualityHistory(facts, annual, flows),
+    company: doc.entityName,
+    annual: build(annual),
+    ttm: build(current || annual),
+    shares: shares?.val,
+    shareDate: shares?.end,
+  };
+}
+let queue = Promise.resolve();
+async function edgar(cik) {
+  const url =
+    "https://data.sec.gov/api/xbrl/companyfacts/CIK" +
+    String(cik).padStart(10, "0") +
+    ".json";
+  const job = queue.then(async () => {
+    const res = await fetch(url, {
+      headers: {
+        "User-Agent":
+          process.env.SEC_USER_AGENT || "Pulso Local Financial Monitor/1.0",
+      },
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!res.ok) throw Error("SEC");
+    return statements(await res.json());
+  });
+  queue = job
+    .catch(() => {})
+    .then(() => new Promise((r) => setTimeout(r, 250)));
+  return job;
+}
+async function stored(id, ttl, load) {
+  const path = ".pulso/" + id + ".json";
+  let old;
+  try {
+    old = JSON.parse(readFileSync(path));
+  } catch {}
+  if (old && Date.now() - old.at < ttl) return old;
+  try {
+    const data = { ...(await load()), at: Date.now() };
+    writeFileSync(path + ".tmp", JSON.stringify(data));
+    renameSync(path + ".tmp", path);
+    return data;
+  } catch {
+    return old ? { ...old, stale: true } : null;
+  }
+}
+export async function monitor(s, market) {
+  const ticker = s.replaceAll(".", "-");
+  const cik = symbols[ticker];
+  if (!Number.isInteger(cik))
+    return {
+      error:
+        "Sin registro en el directorio de la SEC. Elige una acción estadounidense como NVDA o AAPL.",
+    };
+  const [report, quote] = await Promise.all([
+    stored("filing-v3-" + cik, 3600000, () => edgar(cik)),
+    stored("quote-v2-" + ticker, 300000, () => marketSnapshot(ticker)),
+  ]);
+  if (!report)
+    return {
+      error:
+        "No se pudo obtener un 10-K en USD de EDGAR. La cobertura requiere estados US GAAP.",
+    };
+  let shares = quote?.shares || report.shares,
+    cap = quote?.cap;
+  let marketDate = quote?.date,
+    estimated = false;
+  if (!cap && shares) {
+    const chart = await market(ticker, "1D");
+    if (chart.currency === "USD" && !chart.demo && chart.bars?.length) {
+      const bar = chart.bars.at(-1);
+      cap = bar.close * shares;
+      marketDate = bar.time;
+      estimated = true;
+    }
+  }
+  const enrich = (r) => ({
+    ...r,
+    values: calculate({ ...r.values, shares, cap }),
+  });
+  return {
+    ...report,
+    picks: { ...qualityAt(report.history, cap), ...quote?.picks },
+    annual: enrich(report.annual),
+    ttm: enrich(report.ttm),
+    estimated,
+    marketDate,
+    quoteStale: quote?.stale,
+    sharesFromSEC: !quote?.shares,
+    marketURL: "https://finance.yahoo.com/quote/" + ticker + "/key-statistics/",
+  };
+}
