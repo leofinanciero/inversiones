@@ -1,3 +1,4 @@
+import { usePreferences, locale, tr } from "./preferences";
 import { windowFor } from "./view.js";
 import { useEffect, useRef } from "react";
 import { createChart, ColorType } from "lightweight-charts";
@@ -18,6 +19,25 @@ export const colors = {
   ATR: "#81d9e5",
   Volumen: "#8495aa",
 };
+const day = {
+  EMA9: "#1765bc",
+  EMA21: "#b95500",
+  EMA50: "#753dc6",
+  EMA200: "#b42d79",
+  SMA: "#182235",
+  Bollinger: "#336699",
+  Base: "#48637b",
+  Baja: "#336699",
+  RSI: "#753dc6",
+  MACD: "#164eb4",
+  Señal: "#ad5300",
+  Estocástico: "#926900",
+  D: "#b62430",
+  ATR: "#007485",
+  Volumen: "#536581",
+};
+export const indicatorColor = (key: string, light: boolean) =>
+  (light ? day : colors)[key];
 export default function Chart({
   rows,
   period,
@@ -31,19 +51,22 @@ export default function Chart({
   fx,
   t,
 }: any) {
+  const prefs = usePreferences(),
+    light = prefs.light;
   const el = useRef<HTMLDivElement>(null),
     range = useRef<any>(null);
   useEffect(() => {
     const chart = createChart(el.current!, {
       autoSize: true,
       layout: {
-        background: { type: ColorType.Solid, color: "#101621" },
-        textColor: "#8391a8",
-        fontSize: 11,
+        background: { type: ColorType.Solid, color: light ? "#fff" : "#000" },
+        textColor: light ? "#475569" : "#8391a8",
+        fontFamily: getComputedStyle(document.documentElement).fontFamily,
+        fontSize: Math.round((11 * prefs.size) / 14),
       },
       grid: {
-        vertLines: { color: "#1b2432" },
-        horzLines: { color: "#1e2735" },
+        vertLines: { color: light ? "#e8edf3" : "#1b2432" },
+        horzLines: { color: light ? "#e8edf3" : "#1e2735" },
       },
       rightPriceScale: {
         borderVisible: false,
@@ -52,13 +75,13 @@ export default function Chart({
       timeScale: {
         minBarSpacing: 0.03,
         timeVisible: t !== "1D" && t !== "1W",
-        borderColor: "#263042",
+        borderColor: light ? "#cbd5e1" : "#263042",
         rightOffset: 6,
       },
-      localization: { locale: "es-MX" },
+      localization: { locale: locale() },
     });
-    const up = "#22d4a1",
-      down = "#ff6579";
+    const up = light ? "#008262" : "#22d4a1",
+      down = light ? "#d52c50" : "#ff6579";
     const cs = chart.addCandlestickSeries({
       upColor: up,
       downColor: down,
@@ -85,13 +108,13 @@ export default function Chart({
           shape: x.signal > 0 ? "arrowUp" : "arrowDown",
           color: x.signal > 0 ? up : down,
           size: dense ? 1.4 : 2,
-          text: dense ? "" : x.signal > 0 ? "Compra" : "Venta",
+          text: dense ? "" : tr(x.signal > 0 ? "Compra" : "Venta"),
         })),
     );
     for (const price of lines)
       cs.createPriceLine({
         price,
-        color: "#efd36f",
+        color: light ? "#a86a00" : "#efd36f",
         lineWidth: 2,
         lineStyle: 2,
         axisLabelVisible: true,
@@ -109,7 +132,14 @@ export default function Chart({
         rows.map((x) => ({
           value: x.volume,
           time: x.time,
-          color: x.close >= x.open ? "#17554d" : "#643041",
+          color:
+            x.close >= x.open
+              ? light
+                ? "#91daca"
+                : "#17554d"
+              : light
+                ? "#f1a3ae"
+                : "#643041",
         })),
       );
     }
@@ -124,7 +154,7 @@ export default function Chart({
       if (!shown.includes(group) || key === "Volumen") continue;
       const sub = ["MACD", "RSI", "Estocástico", "ATR"].includes(group);
       const l = chart.addLineSeries({
-        color: colors[key],
+        color: indicatorColor(key, light),
         lineWidth: 1,
         priceScaleId: sub ? group : "right",
         lastValueVisible: false,
@@ -172,6 +202,6 @@ export default function Chart({
         range.current = scale.getVisibleLogicalRange();
       chart.remove();
     };
-  }, [rows, shown, lines, draw]);
+  }, [rows, shown, lines, draw, prefs]);
   return <div ref={el} className="graph" />;
 }

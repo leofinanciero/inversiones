@@ -1,3 +1,4 @@
+import { tr, locale } from "./preferences";
 import { request, pages, sample } from "./pages.js";
 import { rankings, lower } from "./view.js";
 import { useState, useEffect } from "react";
@@ -67,7 +68,7 @@ const percent =
 const money = "eps price book".split(" ");
 const multiple = ["pe", "pb", "ps"];
 const format = (v, n = 2) =>
-  v.toLocaleString("es-MX", {
+  v.toLocaleString(locale(), {
     minimumFractionDigits: n,
     maximumFractionDigits: n,
   });
@@ -116,16 +117,18 @@ export default function Monitor({
   const row = (k) => (
     <div className="finrow" key={k}>
       <div>
-        {labels[k]}
+        {tr(labels[k])}
         {details && (
           <small>
-            {formulas[k] ||
-              r.provenance?.[k] ||
-              (k === "shares" && data.sharesFromSEC
-                ? "SEC · EntityCommonStockSharesOutstanding"
-                : k === "shares" || k === "cap"
-                  ? "Yahoo Finance"
-                  : "Sin concepto disponible")}
+            {tr(
+              formulas[k] ||
+                r.provenance?.[k] ||
+                (k === "shares" && data.sharesFromSEC
+                  ? "SEC · EntityCommonStockSharesOutstanding"
+                  : k === "shares" || k === "cap"
+                    ? "Yahoo Finance"
+                    : "Sin concepto disponible"),
+            )}
           </small>
         )}
       </div>
@@ -146,86 +149,96 @@ export default function Monitor({
           </h2>
         </button>
         <div className="grow">
-          <h2>Monitor financiero</h2>
+          <h2>{tr("Monitor financiero")}</h2>
           <small>{data?.company}</small>
         </div>
         <button
           className={compare ? "on" : "switch green"}
           onClick={() => C(!compare)}
         >
-          {compare ? "Vista individual" : "+ Comparar empresas"}
+          {tr(compare ? "Vista individual" : "+ Comparar empresas")}
         </button>
         <div className="switch">
           <button className={!annual ? "on" : ""} onClick={() => A(false)}>
-            Últimos 12 meses
+            {tr("Últimos 12 meses")}
           </button>
           <button className={annual ? "on" : ""} onClick={() => A(true)}>
-            Ejercicio fiscal
+            {tr("Ejercicio fiscal")}
           </button>
         </div>
         {!compare && (
           <button className="switch" onClick={() => M(!millions)}>
-            {millions ? "Millones USD" : "USD"} ⇄
+            {tr(millions ? "Millones USD" : "USD")} ⇄
           </button>
         )}
         <button
           className={details ? "on" : "switch"}
           onClick={() => D(!details)}
         >
-          {details ? "Ocultar fórmulas" : "Ver fórmulas"}
+          {tr(details ? "Ocultar fórmulas" : "Ver fórmulas")}
         </button>
       </div>
       {compare ? (
         <Compare {...{ symbol, data, annual, details, show }} />
       ) : !r ? (
-        <p>{data?.error || "Consultando EDGAR y Yahoo Finance…"}</p>
+        <p>{tr(data?.error || "Consultando EDGAR y Yahoo Finance…")}</p>
       ) : (
         <>
           <div className="monmeta">
             <span>
-              Cierre <b>{r.end}</b> · {data.source || "EDGAR"}{" "}
-              {r.filed && " · Publicado " + r.filed}{" "}
+              {tr("Cierre ")}
+              <b>{r.end}</b> · {tr(data.source || "EDGAR")}{" "}
+              {r.filed && tr(" · Publicado ") + r.filed}{" "}
               {data.fx && (
                 <span>
                   {" "}
-                  · {data.fx.currency} a USD · {data.fx.source} {data.fx.date} ·
-                  Tipo de referencia actual. Datos por acción omitidos para
-                  evitar confundir ADR y acciones locales.
+                  · {data.fx.currency}
+                  {tr(" a USD · ")}
+                  {data.fx.source} {data.fx.date}
+                  {tr(
+                    " · Tipo de referencia actual. Datos por acción omitidos para evitar confundir ADR y acciones locales.",
+                  )}
                 </span>
               )}
-              {v.operatingRevenue && " · Ingresos operativos"}
+              {tr(v.operatingRevenue && " · Ingresos operativos")}
             </span>
             <span>
-              {millions ? "Millones de USD y de acciones" : "USD y acciones"} ·
-              Precio, EPS y valor contable en USD por acción
+              {tr(
+                millions ? "Millones de USD y de acciones" : "USD y acciones",
+              )}
+              {tr(" · Precio, EPS y valor contable en USD por acción")}
             </span>
             <span>
-              Mercado{" "}
-              {data.marketDate
-                ? new Date(data.marketDate * 1000).toLocaleString("es-MX")
-                : "sin fecha"}
+              {tr("Mercado")}{" "}
+              {tr(
+                data.marketDate
+                  ? new Date(data.marketDate * 1000).toLocaleString(locale())
+                  : "sin fecha",
+              )}
             </span>
           </div>
           {(data.stale || data.quoteStale) && (
             <p className="amber">
-              Actualización pendiente. Se muestran datos guardados.
+              {tr("Actualización pendiente. Se muestran datos guardados.")}
             </p>
           )}
           {Object.keys(labels).some((k) => !Number.isFinite(v[k])) && (
             <p className="amber">
-              El guion indica datos no disponibles o divisiones sin resultado.
+              {tr(
+                "El guion indica datos no disponibles o divisiones sin resultado.",
+              )}
             </p>
           )}
           <div className="moncols">
             {[1, 2].map((i) => (
               <div className="monpanel" key={i}>
                 <h3>
-                  {i === 1 ? "Estados financieros" : "Razones financieras"}
+                  {tr(i === 1 ? "Estados financieros" : "Razones financieras")}
                 </h3>
                 {groups.map((g) => (
                   <div key={g[0]}>
                     <h4>
-                      {g[0] === "Mercado" && i === 2 ? "Valuación" : g[0]}
+                      {tr(g[0] === "Mercado" && i === 2 ? "Valuación" : g[0])}
                     </h4>
                     {g[i].split(" ").map(row)}
                   </div>
@@ -234,11 +247,11 @@ export default function Monitor({
             ))}
             <div className="moncharts">
               <div className="monpanel">
-                <h3>Estado de resultados</h3>
+                <h3>{tr("Estado de resultados")}</h3>
                 {bars.map((k, i) => (
                   <div key={k} className="monbar">
                     <div className="flex justify-between gap-2">
-                      {labels[k]}
+                      {tr(labels[k])}
                       <b>{show(k)}</b>
                     </div>
                     <div>
@@ -256,7 +269,7 @@ export default function Monitor({
                 ))}
               </div>
               <div className="monpanel">
-                <h3>Composición del balance</h3>
+                <h3>{tr("Composición del balance")}</h3>
                 {Number.isFinite(share) && share >= 0 && share <= 1 ? (
                   <div
                     className="monring"
@@ -268,17 +281,17 @@ export default function Monitor({
                     }}
                   >
                     <div>
-                      <small>Activos</small>
-                      <b>{show("assets")}</b>
+                      <small>{tr("Activos")}</small>
+                      <b>{tr(show("assets"))}</b>
                     </div>
                   </div>
                 ) : (
-                  <p>Sin desglose proporcional disponible</p>
+                  <p>{tr("Sin desglose proporcional disponible")}</p>
                 )}
                 {["liabilities", "equity"].map((k, i) => (
                   <div className="finrow" key={k}>
                     <span style={{ color: i ? "#31ddb1" : "#65aaff" }}>
-                      ● {labels[k]}
+                      ● {tr(labels[k])}
                     </span>
                     <b>
                       {Number.isFinite(share)
@@ -291,13 +304,13 @@ export default function Monitor({
             </div>
           </div>
           <div className="monlinks">
-            <b>Fuentes</b>
+            <b>{tr("Fuentes")}</b>
             {[
               data.annual,
               ...(!annual && r.end !== data.annual.end ? [r] : []),
             ].map((x) => (
               <a key={x.url} href={x.url} target="_blank" rel="noreferrer">
-                {data.source || "EDGAR"} · {x.form} · {x.end}
+                {tr(data.source || "EDGAR")} · {x.form} · {x.end}
                 <ExternalLink size={13} />
               </a>
             ))}
@@ -307,18 +320,24 @@ export default function Monitor({
             </a>
           </div>
           <small>
-            {!data.source && !annual && r.end !== data.annual.end
-              ? "Flujos de 12 meses = último ejercicio + acumulado actual − acumulado comparable anterior. "
-              : ""}
-            El balance usa saldos al cierre. La valuación usa los datos de
-            mercado actuales para ambos periodos. El EPS de la plantilla usa
-            acciones en circulación.{" "}
-            {data.sharesFromSEC
-              ? "Acciones según EDGAR al " + data.shareDate + ". "
-              : ""}
-            {data.estimated
-              ? "Capitalización estimada con el último precio y las acciones disponibles."
-              : ""}
+            {tr(
+              !data.source && !annual && r.end !== data.annual.end
+                ? "Flujos de 12 meses = último ejercicio + acumulado actual − acumulado comparable anterior. "
+                : "",
+            )}
+            {tr(
+              "El balance usa saldos al cierre. La valuación usa los datos de mercado actuales para ambos periodos. El EPS de la plantilla usa acciones en circulación.",
+            )}{" "}
+            {tr(
+              data.sharesFromSEC
+                ? "Acciones según EDGAR al " + data.shareDate + ". "
+                : "",
+            )}
+            {tr(
+              data.estimated
+                ? "Capitalización estimada con el último precio y las acciones disponibles."
+                : "",
+            )}
           </small>
         </>
       )}
@@ -381,13 +400,13 @@ function Compare({ symbol, data, annual, details, show }) {
         }}
       >
         <input
-          placeholder="Ticker o lista, ej. TSLA, META"
+          placeholder={tr("Ticker o lista, ej. TSLA, META")}
           value={query}
           onChange={(e) => Q(e.target.value)}
-          aria-label="Empresas para comparar"
+          aria-label={tr("Empresas para comparar")}
         />
         <button type="submit" className="on" disabled={!query.trim()}>
-          + Agregar
+          {tr("+ Agregar")}
         </button>
         {["AAPL", "MSFT", "NVDA", "TSLA", "GOOGL", "AMZN", "META"]
           .filter((s) => !tickers.includes(s))
@@ -398,22 +417,24 @@ function Compare({ symbol, data, annual, details, show }) {
           ))}
       </form>
       <div className="compareKey">
-        <span className="green">▲ Mejor</span>
-        <span className="red">▼ Peor</span> ↑ Mayor es mejor · ↓ Menor es mejor
-        · USD por acción para EPS y valor contable
+        <span className="green">{tr("▲ Mejor")}</span>
+        <span className="red">{tr("▼ Peor")}</span>
+        {tr(
+          " ↑ Mayor es mejor · ↓ Menor es mejor · USD por acción para EPS y valor contable",
+        )}
       </div>
       <div className="compareScroll">
         <table className="compareTable">
           <thead>
             <tr>
-              <th>Indicador · 13 ratios</th>
+              <th>{tr("Indicador · 13 ratios")}</th>
               {tickers.map((s, i) => (
                 <th key={s}>
                   <div>
                     <b>{s}</b>
                     {i > 0 && (
                       <button
-                        aria-label={"Quitar " + s}
+                        aria-label={tr("Quitar ") + s}
                         onClick={() => setPeers(peers.filter((x) => x !== s))}
                       >
                         ×
@@ -425,12 +446,14 @@ function Compare({ symbol, data, annual, details, show }) {
                       {snapshots[i].end} ↗
                     </a>
                   ) : (
-                    <small title={companies[i]?.error}>
-                      {companies[i]?.error ? "Sin cobertura" : "Consultando…"}
+                    <small title={tr(companies[i]?.error)}>
+                      {tr(
+                        companies[i]?.error ? "Sin cobertura" : "Consultando…",
+                      )}
                     </small>
                   )}
                   {(companies[i]?.stale || companies[i]?.quoteStale) && (
-                    <small className="amber"> Caché vencida</small>
+                    <small className="amber">{tr(" Caché vencida")}</small>
                   )}
                 </th>
               ))}
@@ -439,24 +462,26 @@ function Compare({ symbol, data, annual, details, show }) {
           {groups.map(([label, , keys]) => (
             <tbody key={label}>
               <tr className="groupTitle">
-                <th>{label === "Mercado" ? "Valuación" : label}</th>
+                <th>{tr(label === "Mercado" ? "Valuación" : label)}</th>
                 <td colSpan={tickers.length} />
               </tr>
               {keys.split(" ").map((k) => {
                 const ranks = rankings(k, values);
                 return (
                   <tr key={k}>
-                    <th title={formulas[k]}>
-                      {labels[k]} {lower.includes(k) ? "↓" : "↑"}
-                      {details && <small>{formulas[k]}</small>}
+                    <th title={tr(formulas[k])}>
+                      {tr(labels[k])} {lower.includes(k) ? "↓" : "↑"}
+                      {details && <small>{tr(formulas[k])}</small>}
                     </th>
                     {values.map((v, i) => (
                       <td className={ranks[i]} key={tickers[i]}>
-                        {ranks[i] === "best"
-                          ? "▲ "
-                          : ranks[i] === "worst"
-                            ? "▼ "
-                            : ""}
+                        {tr(
+                          ranks[i] === "best"
+                            ? "▲ "
+                            : ranks[i] === "worst"
+                              ? "▼ "
+                              : "",
+                        )}
                         {v ? show(k, v[k] ?? null) : "—"}
                       </td>
                     ))}
@@ -468,10 +493,9 @@ function Compare({ symbol, data, annual, details, show }) {
         </table>
       </div>
       <p>
-        Comparación relativa entre las empresas seleccionadas. Se excluyen
-        múltiplos no positivos y ROE con patrimonio no positivo. Los empates
-        totales quedan neutros. EPS y valor contable dependen del número de
-        acciones. Cada columna indica su cierre fiscal.
+        {tr(
+          "Comparación relativa entre las empresas seleccionadas. Se excluyen múltiplos no positivos y ROE con patrimonio no positivo. Los empates totales quedan neutros. EPS y valor contable dependen del número de acciones. Cada columna indica su cierre fiscal.",
+        )}
       </p>
     </>
   );

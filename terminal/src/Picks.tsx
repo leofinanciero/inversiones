@@ -1,3 +1,4 @@
+import { tr, locale } from "./preferences";
 import { request, pages as demo } from "./pages.js";
 import { useEffect, useState, useMemo } from "react";
 import {
@@ -118,7 +119,7 @@ const fmt = (k, x) => {
   return (
     (money.includes(k) ? "$" : "") +
     (k === "change" && x > 0 ? "+" : "") +
-    (x * (percent.includes(k) ? 100 : 1)).toLocaleString("es-MX", {
+    (x * (percent.includes(k) ? 100 : 1)).toLocaleString(locale(), {
       maximumFractionDigits: k === "hist" ? 3 : 2,
       minimumFractionDigits: 2,
     }) +
@@ -126,7 +127,7 @@ const fmt = (k, x) => {
   );
 };
 import { ticker, suspended } from "./ticker.js";
-const time = (t) => new Date(t).toLocaleTimeString("es-MX", { hour12: false });
+const time = (t) => new Date(t).toLocaleTimeString(locale(), { hour12: false });
 const batches = [
   "Todos",
   "Deep Dive",
@@ -454,20 +455,20 @@ export default function Picks({
   return (
     <div className="picks">
       <div className="pickhead">
-        <h2>Radar de activos</h2>
+        <h2>{tr("Radar de activos")}</h2>
         <button
           className="radarStatus"
           aria-expanded={statsOpen}
           onClick={() => showStats(!statsOpen)}
         >
           <Radio />
-          {status}
-          {auto && latest ? " · " + time(latest) : ""}
+          {tr(status)}
+          {tr(auto && latest ? " · " + time(latest) : "")}
           <ChevronDown />
         </button>
         <div className="grow" />
         <button onClick={() => Help(!help)} className="switch">
-          {help ? "Ocultar criterios" : "Criterios y fuentes"}
+          {tr(help ? "Ocultar criterios" : "Criterios y fuentes")}
         </button>
         {!original && (
           <button
@@ -475,94 +476,82 @@ export default function Picks({
             onClick={() => Auto(!auto)}
           >
             {auto ? <Pause /> : <Play />}
-            {auto ? "Pausar vista" : "Reanudar vista"}
+            {tr(auto ? "Pausar vista" : "Reanudar vista")}
           </button>
         )}
       </div>
       {help && (
         <div className="criteria">
           <p>
-            Las acciones suspendidas o con cotización vencida no generan señales
-            técnicas. Yahoo parcial indica métricas disponibles sin informe US
-            GAAP compatible.
+            {tr(
+              "Las acciones suspendidas o con cotización vencida no generan señales técnicas. Yahoo parcial indica métricas disponibles sin informe US GAAP compatible.",
+            )}
           </p>
           <p>
-            Puntaje público de 10 criterios, un punto por cada acierto. Calidad:
-            ROIC anual ≥20 %, ROE ≥15 % con deuda/capital entre 0 y 60 %, y FCF
-            al menos igual a la utilidad positiva. Precio: EV/EBIT positivo ≤10,
-            P/E positivo ≤15, FCF yield ≥4 % y precio/ventas positivo ≤2. EV
-            puede estimarse con capitalización más deuda menos efectivo. Se usa
-            utilidad operativa si falta EBIT.
+            {tr(
+              "Puntaje público de 10 criterios, un punto por cada acierto. Calidad: ROIC anual ≥20 %, ROE ≥15 % con deuda/capital entre 0 y 60 %, y FCF al menos igual a la utilidad positiva. Precio: EV/EBIT positivo ≤10, P/E positivo ≤15, FCF yield ≥4 % y precio/ventas positivo ≤2. EV puede estimarse con capitalización más deuda menos efectivo. Se usa utilidad operativa si falta EBIT.",
+            )}
           </p>
           <p>
-            Salud: Piotroski ≥7, Altman ≥3 y Beneish ≤−1.78. Altman por debajo
-            de 1.81 implica salud débil. Modelos aproximados de aplicación
-            limitada a bancos y fondos. Cada bloque requiere todos sus datos.
-            Las fracciones incompletas se excluyen del mínimo. Deep Dive 8–10,
-            Watchlist 6–7, Neutral 4–5 y Descartada 0–3. Estos criterios
-            públicos no reproducen los puntajes propietarios del Excel.
+            {tr(
+              "Salud: Piotroski ≥7, Altman ≥3 y Beneish ≤−1.78. Altman por debajo de 1.81 implica salud débil. Modelos aproximados de aplicación limitada a bancos y fondos. Cada bloque requiere todos sus datos. Las fracciones incompletas se excluyen del mínimo. Deep Dive 8–10, Watchlist 6–7, Neutral 4–5 y Descartada 0–3. Estos criterios públicos no reproducen los puntajes propietarios del Excel.",
+            )}
           </p>
           <p>
-            * Las métricas de cinco años se complementan con datos históricos de
-            la SEC cuando el cierre corresponde al mismo ejercicio. Si no hay
-            cinco años comparables se muestra un guion. Los estados de Yahoo
-            pueden usar ingresos operativos si faltan las ventas totales. Los
-            puntajes con datos vencidos quedan fuera de los filtros
-            fundamentales.
+            {tr(
+              "* Las métricas de cinco años se complementan con datos históricos de la SEC cuando el cierre corresponde al mismo ejercicio. Si no hay cinco años comparables se muestra un guion. Los estados de Yahoo pueden usar ingresos operativos si faltan las ventas totales. Los puntajes con datos vencidos quedan fuera de los filtros fundamentales.",
+            )}
           </p>
           <p>
-            Los estados en otras divisas se expresan en USD al tipo de
-            referencia del BCE o Frankfurter, el mismo para todos los periodos.
-            Para estos activos se exige capitalización cotizada en USD. Las
-            fuentes complementarias aparecen en el desglose de cada activo.
+            {tr(
+              "Los estados en otras divisas se expresan en USD al tipo de referencia del BCE o Frankfurter, el mismo para todos los periodos. Para estos activos se exige capitalización cotizada en USD. Las fuentes complementarias aparecen en el desglose de cada activo.",
+            )}
           </p>
           <p>
-            Velas diarias de Yahoo Finance. La tendencia es alcista si EMA 9
-            supera EMA 21, precio supera EMA 50, histograma MACD positivo y RSI
-            &lt;70. Bajista con las relaciones inversas y RSI &gt;30. En los
-            demás casos es mixta. El último cruce es histórico. Verde favorable,
-            rojo desfavorable, ámbar precaución. Las alertas contables requieren
-            revisión.
+            {tr(
+              "Velas diarias de Yahoo Finance. La tendencia es alcista si EMA 9 supera EMA 21, precio supera EMA 50, histograma MACD positivo y RSI <70. Bajista con las relaciones inversas y RSI >30. En los demás casos es mixta. El último cruce es histórico. Verde favorable, rojo desfavorable, ámbar precaución. Las alertas contables requieren revisión.",
+            )}
           </p>
           {!demo && (
             <p>
-              El servidor recorre los 1,000 símbolos en lotes aunque cambies de
-              pantalla. Intenta renovar cierres y tendencias cada tres minutos.
-              Las velas completas e informes se consultan en otra cola. La vista
-              prioriza los diez visibles. Pausar vista no detiene el servidor.
-              Las flechas ordenan todos los resultados antes de paginar. Los
-              filtros técnicos exigen consultas válidas de los últimos 15
-              minutos, que pueden incluir cierres de sesiones anteriores. Precio
-              relativo no es el precio en USD. Descuento agrupa barata y muy
-              barata. Los puntajes parciales se excluyen del mínimo si no tienen
-              diez criterios.
+              {tr(
+                "El servidor recorre los 1,000 símbolos en lotes aunque cambies de pantalla. Intenta renovar cierres y tendencias cada tres minutos. Las velas completas e informes se consultan en otra cola. La vista prioriza los diez visibles. Pausar vista no detiene el servidor. Las flechas ordenan todos los resultados antes de paginar. Los filtros técnicos exigen consultas válidas de los últimos 15 minutos, que pueden incluir cierres de sesiones anteriores. Precio relativo no es el precio en USD. Descuento agrupa barata y muy barata. Los puntajes parciales se excluyen del mínimo si no tienen diez criterios.",
+              )}
             </p>
           )}
         </div>
       )}
       {statsOpen && demo && (
-        <p>21 empresas · Estados históricos SEC y precios simulados.</p>
+        <p>{tr("21 empresas · Estados históricos SEC y precios simulados.")}</p>
       )}
       {statsOpen && !demo && (
         <div className="coverage">
           <span>
-            Precios recientes <b>{radar.ready ?? "—"} / 1,000</b>
+            {tr("Precios recientes ")}
+            <b>{radar.ready ?? "—"} / 1,000</b>
           </span>
           <span>
-            Velas completas <b>{radar.full ?? "—"}</b>
+            {tr("Velas completas ")}
+            <b>{radar.full ?? "—"}</b>
           </span>
           <span>
-            Conversión a USD <b>{radar.foreign ?? 0}</b> · Complemento SEC{" "}
-            <b>{radar.supplemented ?? 0}</b> · Yahoo <b>{radar.yahoo ?? 0}</b> ·
-            Estados actualizados <b>{radar.financial ?? "—"}</b> · Yahoo parcial{" "}
-            <b>{radar.partial ?? "—"}</b> · Revisados{" "}
-            <b>{radar.attempted ?? 0}</b>
+            {tr("Conversión a USD ")}
+            <b>{radar.foreign ?? 0}</b>
+            {tr(" · Complemento SEC")} <b>{radar.supplemented ?? 0}</b> · Yahoo{" "}
+            <b>{radar.yahoo ?? 0}</b>
+            {tr(" · Estados actualizados ")}
+            <b>{radar.financial ?? "—"}</b>
+            {tr(" · Yahoo parcial")} <b>{radar.partial ?? "—"}</b>
+            {tr(" · Revisados")} <b>{radar.attempted ?? 0}</b>
           </span>
           <span>
-            Con los 10 criterios{" "}
-            <b>{merged.filter((a) => a.A !== "Incompleto").length}</b>
+            {tr("Con los 10 criterios")}{" "}
+            <b>{tr(merged.filter((a) => a.A !== "Incompleto").length)}</b>
           </span>
-          <span>Lote {Math.ceil((radar.progress || 0) / 20)} / 50</span>
+          <span>
+            {tr("Lote ")}
+            {Math.ceil((radar.progress || 0) / 20)} / 50
+          </span>
           <progress value={radar.progress || 0} max="1000" />
         </div>
       )}
@@ -573,12 +562,12 @@ export default function Picks({
             className={bucket === b && !saved ? "selected" : ""}
             onClick={() => filter(b)}
           >
-            <small>{b}</small>
+            <small>{tr(b)}</small>
             <strong>
               {(i
                 ? merged.filter((x) => x.A.includes(b)).length
                 : universe.length
-              ).toLocaleString("es-MX")}
+              ).toLocaleString(locale())}
             </strong>
           </button>
         ))}
@@ -595,7 +584,7 @@ export default function Picks({
                 Q(exists.D);
               }
             }}
-            placeholder="Buscar empresa o ticker"
+            placeholder={tr("Buscar empresa o ticker")}
             onChange={(e) => {
               Q(e.target.value);
 
@@ -613,7 +602,8 @@ export default function Picks({
           }}
         >
           <Star />
-          Favoritos ({favorites.length})
+          {tr("Favoritos (")}
+          {favorites.length})
         </button>
         {!original && (
           <>
@@ -623,12 +613,16 @@ export default function Picks({
               onClick={() => showFilters(!filtersOpen)}
             >
               <SlidersHorizontal />
-              Filtros
-              {activeFilters.length ? " (" + activeFilters.length + ")" : ""}
+              {tr("Filtros")}
+              {tr(
+                activeFilters.length ? " (" + activeFilters.length + ")" : "",
+              )}
             </button>
             <button
               className="on"
-              title="≥8, excelente, barata o muy barata, salud excelente o mixta y tendencia alcista"
+              title={tr(
+                "≥8, excelente, barata o muy barata, salud excelente o mixta y tendencia alcista",
+              )}
               onClick={() => {
                 clear();
                 setCriteria(buying);
@@ -636,7 +630,7 @@ export default function Picks({
                 M("Resumen");
               }}
             >
-              Candidatas de compra
+              {tr("Candidatas de compra")}
             </button>
           </>
         )}
@@ -649,7 +643,7 @@ export default function Picks({
               X("");
             }}
           >
-            Ver todos
+            {tr("Ver todos")}
           </button>
         )}
         {!query && exact ? (
@@ -661,13 +655,15 @@ export default function Picks({
               setCriteria({});
             }}
           >
-            Ver {selected}
+            {tr("Ver ")}
+            {selected}
           </button>
         ) : (
           /^[A-Z0-9^][A-Z0-9.^=-]{0,19}$/.test(candidate) &&
           !exists && (
             <button className="green" onClick={addTicker}>
-              + Agregar {candidate}
+              {tr("+ Agregar ")}
+              {candidate}
             </button>
           )
         )}
@@ -677,13 +673,15 @@ export default function Picks({
             <div className="grow" />
             <small>
               {base.length ? index * pageSize + 1 : 0}–
-              {Math.min(base.length, (index + 1) * pageSize)} de {base.length}
+              {Math.min(base.length, (index + 1) * pageSize)}
+              {tr(" de ")}
+              {base.length}
             </small>
             <button
               className="switch"
               disabled={!index}
               onClick={() => P(index - 1)}
-              aria-label="Página anterior"
+              aria-label={tr("Página anterior")}
             >
               <ChevronLeft />
             </button>
@@ -691,7 +689,7 @@ export default function Picks({
               className="switch"
               disabled={index === pages - 1}
               onClick={() => P(index + 1)}
-              aria-label="Página siguiente"
+              aria-label={tr("Página siguiente")}
             >
               <ChevronRight />
             </button>
@@ -702,15 +700,15 @@ export default function Picks({
         <div className="pickfilters">
           {Object.entries(options).map(([k, [label, ...choices]]) => (
             <label key={k}>
-              {label}
+              {tr(label)}
               <select
                 value={criteria[k] || ""}
                 onChange={(e) => changeCriteria(k, e.target.value)}
               >
-                <option value="">Cualquiera</option>
+                <option value="">{tr("Cualquiera")}</option>
                 {choices.map((v) => (
                   <option value={v} key={v}>
-                    {optionLabel[v] || v}
+                    {tr(optionLabel[v] || v)}
                   </option>
                 ))}
               </select>
@@ -718,12 +716,13 @@ export default function Picks({
           ))}
           {["minPrice", "maxPrice"].map((k, i) => (
             <label key={k}>
-              Precio {i ? "máx." : "mín."} USD
+              {tr("Precio ")}
+              {tr(i ? "máx." : "mín.")} USD
               <input
                 type="number"
                 min="0"
                 step="any"
-                placeholder="Sin límite"
+                placeholder={tr("Sin límite")}
                 value={criteria[k] || ""}
                 onChange={(e) => changeCriteria(k, e.target.value)}
               />
@@ -736,16 +735,18 @@ export default function Picks({
           {activeFilters.map((k) => (
             <button
               key={k}
-              title="Quitar filtro"
+              title={tr("Quitar filtro")}
               onClick={() => changeCriteria(k, "")}
             >
-              {options[k]?.[0] ||
-                (k === "minPrice" ? "Desde USD" : "Hasta USD")}{" "}
-              · {optionLabel[criteria[k]] || criteria[k]} ×
+              {tr(
+                options[k]?.[0] ||
+                  (k === "minPrice" ? "Desde USD" : "Hasta USD"),
+              )}{" "}
+              · {tr(optionLabel[criteria[k]] || criteria[k])} ×
             </button>
           ))}
           <button className="green" onClick={clear}>
-            Limpiar filtros
+            {tr("Limpiar filtros")}
           </button>
         </div>
       )}
@@ -756,7 +757,7 @@ export default function Picks({
             className={mode === m ? "on" : ""}
             onClick={() => changeMode(m)}
           >
-            {m}
+            {tr(m)}
           </button>
         ))}
       </div>
@@ -764,17 +765,17 @@ export default function Picks({
         <table>
           <thead>
             <tr>
-              <th>Activo</th>
+              <th>{tr("Activo")}</th>
               {keys.map((k) => (
                 <th key={k}>
                   <button
-                    title="Ordenar todos los resultados"
+                    title={tr("Ordenar todos los resultados")}
                     onClick={() => {
                       P(0);
                       Sort(sort === "-" + k ? k : "-" + k);
                     }}
                   >
-                    {labels[k]}
+                    {tr(labels[k])}
                     {order === k ? (
                       sort.startsWith("-") ? (
                         " ↓"
@@ -821,10 +822,12 @@ export default function Picks({
         </table>
         {!data.length && (
           <p>
-            {error ||
-              (!rows.length
-                ? "Abriendo archivo…"
-                : "Sin coincidencias. Cambia la búsqueda o el filtro.")}
+            {tr(
+              error ||
+                (!rows.length
+                  ? "Abriendo archivo…"
+                  : "Sin coincidencias. Cambia la búsqueda o el filtro."),
+            )}
           </p>
         )}
       </div>
@@ -833,10 +836,10 @@ export default function Picks({
           "Archivo original · 17 dic 2026"
         ) : (
           <>
-            <span>≈ Estimación</span>
-            <span className="green">● Favorable</span>
-            <span className="mid">● Cautela</span>
-            <span className="red">● Desfavorable</span>
+            <span>{tr("≈ Estimación")}</span>
+            <span className="green">{tr("● Favorable")}</span>
+            <span className="mid">{tr("● Cautela")}</span>
+            <span className="red">{tr("● Desfavorable")}</span>
           </>
         )}
       </div>
@@ -863,7 +866,7 @@ function PickRow({
       <tr className={active ? "picked" : ""}>
         <td>
           <div className="pickname">
-            <button onClick={toggle} aria-label={"Favorito " + a.D}>
+            <button onClick={toggle} aria-label={tr("Favorito ") + a.D}>
               <Star
                 fill={star ? "#f2c974" : "none"}
                 color={star ? "#f2c974" : "#79899e"}
@@ -873,15 +876,17 @@ function PickRow({
               className="picklabel"
               aria-expanded={expanded}
               onClick={expand}
-              title={a.C}
+              title={tr(a.C)}
             >
               <b>
                 {a.D}{" "}
-                {!original && missing
-                  ? suspended[a.D]
-                    ? "· suspendida"
-                    : "· sin actualizar"
-                  : ""}{" "}
+                {tr(
+                  !original && missing
+                    ? suspended[a.D]
+                      ? "· suspendida"
+                      : "· sin actualizar"
+                    : "",
+                )}{" "}
                 {expanded ? <ChevronUp /> : <ChevronDown />}
               </b>
               <small>{a.C}</small>
@@ -904,29 +909,33 @@ function PickRow({
           return (
             <td key={k}>
               <span
-                title={
+                title={tr(
                   a.historyEnd && ["H", "K", "L"].includes(k)
                     ? "Histórico SEC · " + a.historyEnd
                     : old
                       ? "Excel del 17 dic 2026"
                       : mixed
                         ? "Cálculo con criterios públicos."
-                        : labels[k]
-                }
+                        : labels[k],
+                )}
                 className={
                   k === "estimate" && a.partial ? "" : color(k, a[k], a)
                 }
               >
-                {k === "estimate" && a.partial
-                  ? a.estimate + "/" + a.partial
-                  : fmt(k, a[k])}
-                {a.historyEnd && ["H", "K", "L"].includes(k) && a[k] != null
-                  ? " *"
-                  : old
-                    ? " †"
-                    : mixed
-                      ? " ≈"
-                      : ""}
+                {tr(
+                  k === "estimate" && a.partial
+                    ? a.estimate + "/" + a.partial
+                    : fmt(k, a[k]),
+                )}
+                {tr(
+                  a.historyEnd && ["H", "K", "L"].includes(k) && a[k] != null
+                    ? " *"
+                    : old
+                      ? " †"
+                      : mixed
+                        ? " ≈"
+                        : "",
+                )}
               </span>
             </td>
           );
@@ -938,24 +947,24 @@ function PickRow({
             <div>
               <button className="green" onClick={() => open(ticker(a.D))}>
                 <ChartCandlestick />
-                Gráfico
+                {tr("Gráfico")}
               </button>
               <button onClick={() => navigate(ticker(a.D), "Monitor")}>
-                Monitor financiero ↗
+                {tr("Monitor financiero ↗")}
               </button>
               <button onClick={() => navigate(ticker(a.D), "Noticias")}>
                 <Newspaper />
-                Noticias
+                {tr("Noticias")}
               </button>
               {!original && (
                 <details className="rowSources">
-                  <summary>Fuentes y puntaje</summary>
+                  <summary>{tr("Fuentes y puntaje")}</summary>
                   {a.criteria?.map((v, i) => (
                     <span
                       key={i}
                       className={v === null ? "" : v ? "green" : "red"}
                     >
-                      {
+                      {tr(
                         [
                           "ROIC",
                           "ROE y deuda",
@@ -967,27 +976,35 @@ function PickRow({
                           "Piotroski",
                           "Altman",
                           "Beneish",
-                        ][i]
-                      }{" "}
-                      · {v === null ? "Sin dato" : v ? "1 punto" : "0 puntos"}
+                        ][i],
+                      )}{" "}
+                      ·{" "}
+                      {tr(v === null ? "Sin dato" : v ? "1 punto" : "0 puntos")}
                     </span>
                   ))}
                   {a.historyEnd && (
-                    <span>Histórico 5 años · SEC · {a.historyEnd}</span>
+                    <span>
+                      {tr("Histórico 5 años · SEC · ")}
+                      {a.historyEnd}
+                    </span>
                   )}
                   {report?.ttm?.values?.operatingRevenue && (
-                    <span>Ventas según ingresos operativos</span>
+                    <span>{tr("Ventas según ingresos operativos")}</span>
                   )}
                   <span>
-                    {a.A} {a.B != null ? "· " + a.B + "/10 en Excel" : ""}
+                    {a.A} {tr(a.B != null ? "· " + a.B + "/10 en Excel" : "")}
                   </span>
                   <span>
-                    {a.marketTime
-                      ? "Cotización " +
-                        new Date(a.marketTime * 1000).toLocaleString("es-MX")
-                      : missing
-                        ? "Sin cotización actual"
-                        : "Sin actualización"}
+                    {tr(
+                      a.marketTime
+                        ? "Cotización " +
+                            new Date(a.marketTime * 1000).toLocaleString(
+                              locale(),
+                            )
+                        : missing
+                          ? "Sin cotización actual"
+                          : "Sin actualización",
+                    )}
                   </span>
                   <a
                     href={
@@ -1005,7 +1022,8 @@ function PickRow({
                       rel="noreferrer"
                       href={suspended[a.D].url}
                     >
-                      Nasdaq · suspensión por fusión {suspended[a.D].date} ↗
+                      {tr("Nasdaq · suspensión por fusión ")}
+                      {suspended[a.D].date} ↗
                     </a>
                   )}
                   {report?.fx && (
@@ -1030,23 +1048,26 @@ function PickRow({
                   )}
                   {report?.partial && (
                     <span>
-                      Yahoo Finance · métricas parciales ·{" "}
-                      {new Date(report.at).toLocaleString("es-MX")}
+                      {tr("Yahoo Finance · métricas parciales ·")}{" "}
+                      {new Date(report.at).toLocaleString(locale())}
                     </span>
                   )}
                   {report?.ttm ? (
                     <>
                       <a href={report.ttm.url} target="_blank" rel="noreferrer">
-                        {report.source || "EDGAR"} · {report.ttm.end} ↗
+                        {tr(report.source || "EDGAR")} · {report.ttm.end} ↗
                       </a>
                       <a
                         href={report.annual.url}
                         target="_blank"
                         rel="noreferrer"
                       >
-                        Anual · {report.annual.end} ↗
+                        {tr("Anual · ")}
+                        {report.annual.end} ↗
                       </a>
-                      {(report.stale || report.quoteStale) && "Caché vencida"}
+                      {tr(
+                        (report.stale || report.quoteStale) && "Caché vencida",
+                      )}
                     </>
                   ) : (
                     report?.error
@@ -1062,18 +1083,20 @@ function PickRow({
                     .map((n) => (
                       <li key={n.url}>
                         <time>
-                          {new Date(n.time).toLocaleString("es-MX", {
-                            month: "short",
-                            day: "numeric",
-                            hour: "2-digit",
-                            minute: "2-digit",
-                            hour12: false,
-                          })}
+                          {tr(
+                            new Date(n.time).toLocaleString(locale(), {
+                              month: "short",
+                              day: "numeric",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                              hour12: false,
+                            }),
+                          )}
                         </time>
                         <span>{n.publisher}</span>
                         <a
                           href={n.url}
-                          title={n.title}
+                          title={tr(n.title)}
                           target="_blank"
                           rel="noreferrer"
                         >

@@ -1,3 +1,4 @@
+import { tr, locale, DisplayControls, usePreferences } from "./preferences";
 import { request, pages, sample, stream, hosted } from "./pages.js";
 import { memo, useState as state, useEffect, useMemo, useRef } from "react";
 import { createRoot } from "react-dom/client";
@@ -27,7 +28,7 @@ import {
 import { ticker } from "./ticker.js";
 import Picks from "./Picks";
 import Monitor from "./Monitor";
-import Chart, { colors } from "./Chart";
+import Chart, { colors, indicatorColor } from "./Chart";
 import { defaults, analyze, plan, stats, backtest } from "./quant.js";
 import "./style.css";
 const names = {
@@ -52,7 +53,7 @@ const fmt = (x, n = 2) =>
         })
       : "—";
 const date = (x) =>
-  new Date(x * 1000).toLocaleString("es-MX", {
+  new Date(x * 1000).toLocaleString(locale(), {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -82,6 +83,7 @@ function persist(k, init) {
 }
 const Strip = memo(
   function Strip({ select, s }: { select: (a: string) => void; s: string }) {
+    usePreferences();
     const [quotes, Q] = state<any>({});
     useEffect(() => {
       let stop = false;
@@ -116,18 +118,18 @@ const Strip = memo(
             return (
               <button
                 key={key}
-                title={
+                title={tr(
                   data.demo
                     ? "Histórico"
                     : pages
                       ? "Simulación"
-                      : "Yahoo · diario"
-                }
+                      : "Yahoo · diario",
+                )}
                 onClick={() => select(key)}
                 className={key === s ? "chosen" : ""}
               >
                 <span>
-                  <b>{key.replace("-USD", "").replace("=X", "")}</b>{" "}
+                  <b>{tr(key.replace("-USD", "").replace("=X", ""))}</b>{" "}
                   <small className={diff >= 0 ? "green" : "red"}>
                     {diff >= 0 ? "+" : ""}
                     {fmt(diff)}%
@@ -141,7 +143,11 @@ const Strip = memo(
                 <svg viewBox="0 0 64 32" width="64" height="32">
                   <polyline
                     fill="none"
-                    stroke={diff >= 0 ? "#25d7a6" : "#ff687c"}
+                    stroke={
+                      diff >= 0
+                        ? "light-dark(#007358, #25d7a6)"
+                        : "light-dark(#bb1642, #ff687c)"
+                    }
                     strokeWidth="1.6"
                     points={c
                       .map(
@@ -200,7 +206,7 @@ function Summary({ daily, price, current, info, selectPeriod }) {
             key={label}
             onClick={() => selectPeriod(label)}
           >
-            <small>{label}</small>
+            <small>{tr(label)}</small>
             <b className={!Number.isFinite(v) ? "" : v >= 0 ? "green" : "red"}>
               {v > 0 ? "+" : ""}
               {fmt(v)}%
@@ -209,7 +215,7 @@ function Summary({ daily, price, current, info, selectPeriod }) {
         );
       })}
       <div className="yearbar">
-        <small>Rango 52 semanas</small>
+        <small>{tr("Rango 52 semanas")}</small>
         <div>
           <b>{price(lo)}</b>
           <div>
@@ -227,12 +233,12 @@ function Summary({ daily, price, current, info, selectPeriod }) {
         </div>
       </div>
       <div>
-        <small>Volumen diario</small>
+        <small>{tr("Volumen diario")}</small>
         <b>{end?.volume ? compact(end.volume) : "—"}</b>
       </div>
       {info.MarketCapitalization && (
         <div>
-          <small>Capitalización</small>
+          <small>{tr("Capitalización")}</small>
           <b>{compact(info.MarketCapitalization)}</b>
         </div>
       )}
@@ -242,13 +248,14 @@ function Summary({ daily, price, current, info, selectPeriod }) {
 function pairs(obj) {
   return Object.entries(obj).map(([k, v]: any) => (
     <div className="pair" key={k}>
-      <span>{k}</span>
-      <b>{v ?? "—"}</b>
+      <span>{tr(k)}</span>
+      <b>{tr(v ?? "—")}</b>
     </div>
   ));
 }
 let audio: AudioContext;
 function App() {
+  const prefs = usePreferences();
   const [s, S] = state(() => localStorage.getItem("pulso-selected") || "AAPL"),
     [focus, focusPicks] = state(() =>
       localStorage.getItem("pulso-selected") ? 1 : 0,
@@ -550,13 +557,15 @@ function App() {
       <div className="fields">
         {keys.map((k) => (
           <label key={k}>
-            {{
-              Riesgo: "Riesgo %",
-              Multiplicador: "Stop × ATR",
-              Objetivo: "Beneficio / riesgo",
-              Mínimo: "Vol. mín. ×",
-              Capital: "Capital USD",
-            }[k] || k}
+            {tr(
+              {
+                Riesgo: "Riesgo %",
+                Multiplicador: "Stop × ATR",
+                Objetivo: "Beneficio / riesgo",
+                Mínimo: "Vol. mín. ×",
+                Capital: "Capital USD",
+              }[k] || k,
+            )}
             <input
               type="number"
               step="any"
@@ -626,30 +635,40 @@ function App() {
           <a style={{ textDecoration: "underline" }} href="./terminal.html">
             ← Terminal
           </a>{" "}
-          · Precios, señales y resultados ficticios · Informes históricos SEC
+          {tr(
+            "· Precios, señales y resultados ficticios · Informes históricos SEC",
+          )}
         </div>
       )}
       {hosted && !pages && (
-        <div style={{ textAlign: "center", padding: 8, background: "#152336" }}>
-          <a href="../" style={{ color: "#45e1b4" }}>
-            ← Inicio
+        <div
+          style={{
+            textAlign: "center",
+            padding: 8,
+            background: "light-dark(#f0f5fa, #152336)",
+          }}
+        >
+          <a href="../" style={{ color: "light-dark(#007358, #45e1b4)" }}>
+            {tr("← Inicio")}
           </a>{" "}
           ·{" "}
-          {offline
-            ? "Reconectando…"
-            : data.error
-              ? "Proveedor sin datos"
-              : !data.at
-                ? "Iniciando servidor, puede tardar un minuto…"
-                : "Datos de mercado con posible retraso · Operaciones simuladas"}
+          {tr(
+            offline
+              ? "Reconectando…"
+              : data.error
+                ? "Proveedor sin datos"
+                : !data.at
+                  ? "Iniciando servidor, puede tardar un minuto…"
+                  : "Datos de mercado con posible retraso · Operaciones simuladas",
+          )}
         </div>
       )}
       <div
         style={{
           display: "flex",
           justifyContent: "center",
-          background: "#101b2a",
-          borderBottom: "1px solid #26374b",
+          background: "light-dark(#fff, #101b2a)",
+          borderBottom: "1px solid light-dark(#ced8e6, #26374b)",
         }}
       >
         <a
@@ -661,16 +680,18 @@ function App() {
             alignItems: "center",
             gap: 8,
             padding: "9px 12px",
-            color: "#e7eef7",
+            color: "light-dark(#142033, #e7eef7)",
             fontWeight: 600,
-            fontSize: 13,
+            fontSize: ".93rem",
           }}
         >
-          <span aria-hidden="true" style={{ fontSize: 18 }}>
+          <span aria-hidden="true" style={{ fontSize: "1.29rem" }}>
             𝕏
           </span>{" "}
           @leofinanciero{" "}
-          <span style={{ color: "#45e1b4" }}>Conectar en X ↗</span>
+          <span style={{ color: "light-dark(#007358, #45e1b4)" }}>
+            {tr("Conectar en X ↗")}
+          </span>
         </a>
       </div>
       <header>
@@ -705,36 +726,44 @@ function App() {
             }
           >
             <I />
-            {v}
+            {tr(v)}
           </button>
         ))}
         <div className="grow" />
         {tab === "PICKS" ? (
           <select
             className="otherViews"
-            aria-label="Otras vistas"
+            aria-label={tr("Otras vistas")}
             value=""
             onChange={(e) => {
               if (e.target.value) go(e.target.value);
             }}
           >
-            <option value="">Otras vistas</option>
+            <option value="">{tr("Otras vistas")}</option>
             {tabs
               .filter(
                 (v) =>
                   !["PICKS", "Monitor", "Simulador", "Backtesting"].includes(v),
               )
               .map((v) => (
-                <option key={v}>{v}</option>
+                <option value={v} key={v}>
+                  {tr(v)}
+                </option>
               ))}
           </select>
         ) : (
-          <button className="search" onClick={() => M("Buscar activo")}>
-            <Search /> Buscar activo
+          <button
+            className="search"
+            aria-label={tr("Buscar activo")}
+            onClick={() => M("Buscar activo")}
+          >
+            <Search />
+            {tr(" Buscar activo")}
           </button>
         )}
+        <DisplayControls />
         <button
-          title="Alertas sonoras"
+          title={tr("Alertas sonoras")}
           onClick={() => {
             audio ??= new AudioContext();
             audio.resume();
@@ -754,9 +783,11 @@ function App() {
           <div className="titlebar">
             <button onClick={() => M("Buscar activo")}>
               <div className="coin">
-                {s === "AAPL" && navigator.platform.includes("Mac")
-                  ? ""
-                  : s[0]}
+                {tr(
+                  s === "AAPL" && navigator.platform.includes("Mac")
+                    ? ""
+                    : s[0],
+                )}
               </div>
               <div>
                 <h2>
@@ -777,20 +808,22 @@ function App() {
               className={"status " + (data.demo || offline ? "amber" : "green")}
             >
               <Radio />
-              {offline
-                ? "Desconectado"
-                : data.demo
-                  ? "Histórico · 1D"
-                  : data.at
-                    ? pages
-                      ? "Simulación"
-                      : "Yahoo · " +
-                        (data.marketTime
-                          ? date(data.marketTime)
-                          : "hora sin confirmar")
-                    : data.error
-                      ? "Sin datos"
-                      : "Conectando"}
+              {tr(
+                offline
+                  ? "Desconectado"
+                  : data.demo
+                    ? "Histórico · 1D"
+                    : data.at
+                      ? pages
+                        ? "Simulación"
+                        : "Yahoo · " +
+                          (data.marketTime
+                            ? date(data.marketTime)
+                            : "hora sin confirmar")
+                      : data.error
+                        ? "Sin datos"
+                        : "Conectando",
+              )}
             </span>
           </div>
           <Summary
@@ -816,56 +849,58 @@ function App() {
                     }
                   }}
                 >
-                  {v}
+                  {tr(v)}
                 </button>
               ),
             )}
             <i />
             <button onClick={() => M("Indicadores y reglas")}>
               <SlidersHorizontal />
-              Indicadores
+              {tr("Indicadores")}
             </button>
             <button
-              title="Dibujar nivel horizontal"
+              title={tr("Dibujar nivel horizontal")}
               className={draw ? "on" : ""}
               onClick={() => W(!draw)}
             >
               <Minus />
             </button>
             <button
-              title="Quitar último nivel"
+              title={tr("Quitar último nivel")}
               onClick={() => G({ ...levels, [key]: lines.slice(0, -1) })}
             >
               <Undo2 />
             </button>
             <button
               className="ml-auto"
-              title="Ampliar"
+              title={tr("Ampliar")}
               onClick={() => F(!full)}
             >
               <Maximize2 />
             </button>
           </div>
           <div className="legend">
-            {data.error ||
-              (data.demo && t !== "1D"
-                ? "Sin " + t + " · histórico diario"
-                : draw
-                  ? "Haz clic en el gráfico para fijar un nivel"
-                  : x.time
-                    ? date(h.time) + " UTC"
-                    : "Cargando…")}{" "}
+            {tr(
+              data.error ||
+                (data.demo && t !== "1D"
+                  ? "Sin " + t + " · histórico diario"
+                  : draw
+                    ? "Haz clic en el gráfico para fijar un nivel"
+                    : x.time
+                      ? date(h.time) + " UTC"
+                      : "Cargando…"),
+            )}{" "}
             {["open", "high", "low", "close", "volume"].map((k, i) => (
               <span key={k}>
-                {"OHLCV"[i]} <b>{i === 4 ? compact(h[k]) : price(h[k])}</b>
+                {tr("OHLCV"[i])} <b>{i === 4 ? compact(h[k]) : price(h[k])}</b>
               </span>
             ))}
           </div>
           <div className="legend">
             {shown.map((k) => (
-              <span style={{ color: colors[k] }} key={k}>
-                ━ {k.startsWith("EMA") ? "EMA " + p[k] : k}{" "}
-                {k === "Volumen" ? fmt(h[k]) + "×" : price(h[k])}
+              <span style={{ color: indicatorColor(k, prefs.light) }} key={k}>
+                ━ {tr(k.startsWith("EMA") ? "EMA " + p[k] : k)}{" "}
+                {tr(k === "Volumen" ? fmt(h[k]) + "×" : price(h[k]))}
               </span>
             ))}
           </div>
@@ -877,7 +912,7 @@ function App() {
                   className={period === v ? "on" : ""}
                   onClick={() => selectPeriod(v)}
                 >
-                  {v}
+                  {tr(v)}
                 </button>
               ),
             )}
@@ -887,29 +922,32 @@ function App() {
                 F(false);
                 go("Señales");
               }}
-              title="Ver historial de señales"
+              title={tr("Ver historial de señales")}
             >
               <span className="green">
-                ▲ {buys} {buys === 1 ? "compra" : "compras"}
+                ▲ {buys} {tr(buys === 1 ? "compra" : "compras")}
               </span>
               <span className="red">
                 ▼ {inView.length - buys}{" "}
-                {inView.length - buys === 1 ? "venta" : "ventas"}
+                {tr(inView.length - buys === 1 ? "venta" : "ventas")}
               </span>
             </button>
           </div>
           {visible && period !== "Reciente" && visible.partial && (
             <small className="hint">
-              Historial parcial desde {date(rows[0]?.time)} UTC.
+              {tr("Historial parcial desde ")}
+              {date(rows[0]?.time)} UTC.
             </small>
           )}
           {x.time && !inView.length && (
             <div className="hint">
-              {signals.length
-                ? "Sin señales en el tramo visible."
-                : filters.length
-                  ? "Ningún cruce cumple los filtros activos."
-                  : "Sin cruces confirmados en el histórico disponible."}
+              {tr(
+                signals.length
+                  ? "Sin señales en el tramo visible."
+                  : filters.length
+                    ? "Ningún cruce cumple los filtros activos."
+                    : "Sin cruces confirmados en el histórico disponible.",
+              )}
               <button
                 onClick={() =>
                   signals.length
@@ -917,7 +955,7 @@ function App() {
                     : M("Indicadores y reglas")
                 }
               >
-                {signals.length ? "Localizar señales" : "Revisar reglas"}
+                {tr(signals.length ? "Localizar señales" : "Revisar reglas")}
               </button>
             </div>
           )}
@@ -941,7 +979,8 @@ function App() {
         <aside>
           <article>
             <h3>
-              <AudioLines className="green" /> Lectura de mercado
+              <AudioLines className="green" />
+              {tr(" Lectura de mercado")}
               <button
                 className="ml-auto"
                 onClick={() => M("Indicadores y reglas")}
@@ -951,26 +990,34 @@ function App() {
             </h3>
             <div className="signal">
               <div>
-                <small>{last ? "Última señal" : "Tendencia estimada"}</small>
+                <small>
+                  {tr(last ? "Última señal" : "Tendencia estimada")}
+                </small>
                 <h1 className={last ? tone : ""}>
                   <Icon />
-                  {last
-                    ? long
-                      ? "Compra"
-                      : "Venta"
-                    : x.EMA9 > x.EMA21
-                      ? "Alcista"
-                      : x.EMA9 < x.EMA21
-                        ? "Bajista"
-                        : "Sin datos"}
+                  {tr(
+                    last
+                      ? long
+                        ? "Compra"
+                        : "Venta"
+                      : x.EMA9 > x.EMA21
+                        ? "Alcista"
+                        : x.EMA9 < x.EMA21
+                          ? "Bajista"
+                          : "Sin datos",
+                  )}
                 </h1>
-                <small>{last ? date(last.time) : "Sin cruce confirmado"}</small>
+                <small>
+                  {tr(last ? date(last.time) : "Sin cruce confirmado")}
+                </small>
               </div>
               <div
                 className="ring"
                 style={{
                   background:
-                    "conic-gradient(#2dd4aa " + score + "%,#293344 0)",
+                    "conic-gradient(#2dd4aa " +
+                    score +
+                    "%,light-dark(#ced8e6, #293344) 0)",
                 }}
               >
                 <div>
@@ -991,7 +1038,7 @@ function App() {
           <article>
             <h3>
               <ShieldCheck className="green" />
-              Gestión de riesgo{" "}
+              {tr("Gestión de riesgo")}{" "}
               <button
                 className="ml-auto"
                 onClick={() => M("Gestión de riesgo")}
@@ -1029,11 +1076,13 @@ function App() {
               }}
             >
               <Play size={16} />
-              Ejecutar en simulador
+              {tr("Ejecutar en simulador")}
             </button>
-            {data.currency &&
-              data.currency !== "USD" &&
-              "Solo se simulan activos en USD."}
+            {tr(
+              data.currency &&
+                data.currency !== "USD" &&
+                "Solo se simulan activos en USD.",
+            )}
           </article>
         </aside>
         <section>
@@ -1045,8 +1094,8 @@ function App() {
                   className={tab === v ? "active" : ""}
                   onClick={() => B(v)}
                 >
-                  {v}
-                  {v === "Simulador" && " (" + open.length + ")"}
+                  {tr(v)}
+                  {tr(v === "Simulador" && " (" + open.length + ")")}
                 </button>
               ))}
             </nav>
@@ -1076,10 +1125,10 @@ function App() {
             <div className="metrics">
               {Object.keys(colors).map((k) => (
                 <div key={k}>
-                  {k.startsWith("EMA") ? "EMA " + p[k] : k}
+                  {tr(k.startsWith("EMA") ? "EMA " + p[k] : k)}
                   <strong>
                     {price(x[k])}
-                    {k === "Volumen" ? "×" : ""}
+                    {tr(k === "Volumen" ? "×" : "")}
                   </strong>
                 </div>
               ))}
@@ -1098,7 +1147,7 @@ function App() {
                       "Objetivo",
                       "Unidades",
                     ].map((v) => (
-                      <th key={v}>{v}</th>
+                      <th key={v}>{tr(v)}</th>
                     ))}
                   </tr>
                 </thead>
@@ -1109,7 +1158,7 @@ function App() {
                       <tr key={v.time}>
                         <td>{date(v.time)}</td>
                         <td className={v.signal > 0 ? "green" : "red"}>
-                          {v.signal > 0 ? "Compra" : "Venta"}
+                          {tr(v.signal > 0 ? "Compra" : "Venta")}
                         </td>
                         <td>{price(b.entry)}</td>
                         <td>{price(b.sl)}</td>
@@ -1122,16 +1171,18 @@ function App() {
               </table>
               {!signals.length && (
                 <div className="pad">
-                  No hay cruces confirmados{" "}
-                  {filters.length
-                    ? "con estos filtros: " + filters.join(", ")
-                    : "para estos periodos"}
+                  {tr("No hay cruces confirmados")}{" "}
+                  {tr(
+                    filters.length
+                      ? "con estos filtros: " + filters.join(", ")
+                      : "para estos periodos",
+                  )}
                   .{" "}
                   <button
                     className="green"
                     onClick={() => M("Indicadores y reglas")}
                   >
-                    Revisar reglas
+                    {tr("Revisar reglas")}
                   </button>
                 </div>
               )}
@@ -1142,20 +1193,22 @@ function App() {
               <div className="pair">
                 <b>
                   {s} ·{" "}
-                  {info.count == null
-                    ? info.error || "Consultando informes…"
-                    : info.count + " de 11 campos"}
+                  {tr(
+                    info.count == null
+                      ? info.error || "Consultando informes…"
+                      : info.count + " de 11 campos",
+                  )}
                 </b>
               </div>
               {info.updated && (
                 <p>
-                  {info.stale ? "Caché vencida" : "Caché"} ·{" "}
-                  {new Date(info.updated).toLocaleString("es-MX")} · Fecha de
-                  resultados estimada
+                  {tr(info.stale ? "Caché vencida" : "Caché")} ·{" "}
+                  {new Date(info.updated).toLocaleString(locale())}
+                  {tr(" · Fecha de resultados estimada")}
                 </p>
               )}
               {info.error && info.count != null && (
-                <p className="amber">{info.error}</p>
+                <p className="amber">{tr(info.error)}</p>
               )}
               <div className="metrics reports">
                 {Object.entries({
@@ -1174,38 +1227,46 @@ function App() {
                   const v = o[k];
                   return (
                     <div key={k}>
-                      {label}
+                      {tr(label)}
                       <strong>
-                        {v == null
-                          ? "—"
-                          : k === "calendar"
-                            ? v
-                            : k === "MarketCapitalization"
-                              ? compact(v)
-                              : k === "DividendYield"
-                                ? fmt(v * 100) + "%"
-                                : fmt(v) + (/^(rev|eps)/.test(k) ? "%" : "")}
+                        {tr(
+                          v == null
+                            ? "—"
+                            : k === "calendar"
+                              ? v
+                              : k === "MarketCapitalization"
+                                ? compact(v)
+                                : k === "DividendYield"
+                                  ? fmt(v * 100) + "%"
+                                  : fmt(v) + (/^(rev|eps)/.test(k) ? "%" : ""),
+                        )}
                       </strong>
-                      <small>{info.sources?.[k] || "Sin dato"}</small>
+                      <small>{tr(info.sources?.[k] || "Sin dato")}</small>
                     </div>
                   );
                 })}
               </div>
               <button className="green" onClick={() => B("Noticias")}>
-                Ver noticias de {s} →
+                {tr("Ver noticias de ")}
+                {s} →
               </button>
             </div>
           )}
           {tab === "Noticias" && (
             <div className="pad">
               <div className="pair">
-                <b>Noticias · {s}</b>
+                <b>
+                  {tr("Noticias · ")}
+                  {s}
+                </b>
                 <span>
-                  {feed.at
-                    ? "Consulta " +
-                      new Date(feed.at).toLocaleTimeString("es-MX")
-                    : "Consultando…"}{" "}
-                  · cada 30 s
+                  {tr(
+                    feed.at
+                      ? "Consulta " +
+                          new Date(feed.at).toLocaleTimeString(locale())
+                      : "Consultando…",
+                  )}{" "}
+                  {tr("· cada 30 s")}
                 </span>
               </div>
               <div className="flex gap-3 flex-wrap my-3">
@@ -1218,26 +1279,28 @@ function App() {
                     className={channel === k ? "on" : ""}
                     onClick={() => setChannel(k)}
                   >
-                    {k}
-                    {feed.items
-                      ? " · " +
-                        feed.items.filter((n) =>
-                          k === "Todos" ? !n.market : n.feed === k,
-                        ).length
-                      : ""}
+                    {tr(k)}
+                    {tr(
+                      feed.items
+                        ? " · " +
+                            feed.items.filter((n) =>
+                              k === "Todos" ? !n.market : n.feed === k,
+                            ).length
+                        : "",
+                    )}
                   </button>
                 ))}
               </div>
               <p>
-                Todos reúne noticias del activo. CNBC y MarketWatch cubren el
-                mercado general. TradingView, Finviz y MarketScreener se
-                consultan vía Google Noticias. Puede haber demoras o artículos
-                de pago.
+                {tr(
+                  "Todos reúne noticias del activo. CNBC y MarketWatch cubren el mercado general. TradingView, Finviz y MarketScreener se consultan vía Google Noticias. Puede haber demoras o artículos de pago.",
+                )}
               </p>
               {feed.error ||
                 feed.failed?.map((k) => (
                   <p key={k} className="amber">
-                    {k} sin conexión
+                    {tr(k)}
+                    {tr(" sin conexión")}
                   </p>
                 ))}
               {feed.items
@@ -1253,10 +1316,10 @@ function App() {
                     rel="noreferrer"
                   >
                     <small>
-                      {new Date(n.time).toLocaleString("es-MX")} · {n.publisher}{" "}
-                      · {n.feed}
-                      {n.via ? " vía " + n.via : ""}
-                      {n.market ? " · Mercado general" : ""}
+                      {new Date(n.time).toLocaleString(locale())} ·{" "}
+                      {n.publisher} · {n.feed}
+                      {n.via ? tr(" vía ") + n.via : ""}
+                      {tr(n.market ? " · Mercado general" : "")}
                     </small>
                     <strong>{n.title}</strong>
                   </a>
@@ -1264,7 +1327,7 @@ function App() {
               {feed.items &&
                 !feed.items.some((n) =>
                   channel === "Todos" ? !n.market : n.feed === channel,
-                ) && <p>Sin noticias recientes para este filtro.</p>}
+                ) && <p>{tr("Sin noticias recientes para este filtro.")}</p>}
             </div>
           )}
           {tab === tabs[3] && (
@@ -1281,8 +1344,8 @@ function App() {
               {orders.map((b) => (
                 <div className="pair" key={b.id}>
                   <button onClick={() => select(b.s)}>
-                    {b.s} · {b.d > 0 ? "Long" : "Short"}{" "}
-                    {b.demo ? "· Demo" : ""}
+                    {b.s} · {tr(b.d > 0 ? "Long" : "Short")}{" "}
+                    {tr(b.demo ? "· Demo" : "")}
                   </button>
                   {fmt(b.qty, 5)} × {fmt(b.entry, 5)}
                   {b.pnl != null ? (
@@ -1295,7 +1358,8 @@ function App() {
                       className="green"
                       onClick={() => close(b, x.close, "Manual")}
                     >
-                      Cerrar · {fmt((x.close - b.entry) * b.qty * b.d)} USD
+                      {tr("Cerrar · ")}
+                      {fmt((x.close - b.entry) * b.qty * b.d)} USD
                     </button>
                   ) : (
                     "Abierta"
@@ -1303,9 +1367,9 @@ function App() {
                 </div>
               ))}
               <p>
-                SL y TP se comprueban sobre el último precio recibido mientras
-                la pestaña permanece abierta y conectada. Demo con cierre
-                manual.
+                {tr(
+                  "SL y TP se comprueban sobre el último precio recibido mientras la pestaña permanece abierta y conectada. Demo con cierre manual.",
+                )}
               </p>
             </div>
           )}
@@ -1318,12 +1382,13 @@ function App() {
                     className={months === m ? "on" : ""}
                     onClick={() => Y(m)}
                   >
-                    {m} meses
+                    {tr(m)}
+                    {tr(" meses")}
                   </button>
                 ))}
                 <span>
-                  Velas diarias · sin costes{" "}
-                  {(t === "1D" ? data : daily).demo ? "· Histórico" : ""}
+                  {tr("Velas diarias · sin costes")}{" "}
+                  {tr((t === "1D" ? data : daily).demo ? "· Histórico" : "")}
                 </span>
               </div>
               {bt && (
@@ -1362,11 +1427,11 @@ function App() {
                   a.click();
                 }}
               >
-                Exportar JSON para webhooks · Telegram / Discord
+                {tr("Exportar JSON para webhooks · Telegram / Discord")}
               </button>
               {alerts.map((a, i) => (
                 <p key={i}>
-                  {a.time} · {a.msg}
+                  {a.time} · {tr(a.msg)}
                 </p>
               ))}
             </div>
@@ -1374,19 +1439,19 @@ function App() {
         </section>
       </main>
       <footer>
-        Uso educativo, análisis y simulación. Las señales no garantizan
-        rendimientos ni constituyen asesoría financiera automatizada. Yahoo
-        puede tener retraso. * Histórico.{" "}
+        {tr(
+          "Uso educativo, análisis y simulación. Las señales no garantizan rendimientos ni constituyen asesoría financiera automatizada. Yahoo puede tener retraso. * Histórico.",
+        )}{" "}
         <a href="https://www.tradingview.com/">
           TradingView Lightweight Charts™
         </a>
       </footer>
-      {notice && <div className="toast">{notice}</div>}
+      {notice && <div className="toast">{tr(notice)}</div>}
       {modal && (
         <div className="shade" onClick={() => M("")}>
           <aside onClick={(e) => e.stopPropagation()}>
             <h3>
-              {modal}
+              {tr(modal)}
               <button className="ml-auto" onClick={() => M("")}>
                 <X />
               </button>
@@ -1394,7 +1459,7 @@ function App() {
             {modal === "Buscar activo" ? (
               <>
                 <input
-                  placeholder="Ticker de Yahoo, ej. AMD"
+                  placeholder={tr("Ticker de Yahoo, ej. AMD")}
                   autoFocus
                   value={query}
                   onChange={(e) => Q(e.target.value.toUpperCase())}
@@ -1414,37 +1479,42 @@ function App() {
                       key={k}
                       onClick={() => select(k)}
                     >
-                      {k}
-                      <small>{n}</small>
+                      {tr(k)}
+                      <small>{tr(n)}</small>
                     </button>
                   ))}
-                <p>Presiona Enter para consultar otro ticker.</p>
+                <p>{tr("Presiona Enter para consultar otro ticker.")}</p>
               </>
             ) : modal === "Gestión de riesgo" ? (
               inputs(["Capital", "Riesgo", "Multiplicador", "Objetivo"])
             ) : (
               <>
-                <h4>Confirmaciones del cruce EMA</h4>
+                <h4>{tr("Confirmaciones del cruce EMA")}</h4>
                 <p>
-                  {signals.length} señales en {rows.length} velas · EMA {p.EMA9}{" "}
-                  / {p.EMA21}
+                  {signals.length}
+                  {tr(" señales en ")}
+                  {rows.length}
+                  {tr(" velas · EMA ")}
+                  {p.EMA9} / {p.EMA21}
                 </p>
                 {p.EMA9 >= p.EMA21 && (
                   <p className="amber">
-                    El periodo de la EMA rápida debe ser menor que el de la
-                    lenta.
+                    {tr(
+                      "El periodo de la EMA rápida debe ser menor que el de la lenta.",
+                    )}
                   </p>
                 )}
                 {filters.includes("Volumen") &&
                   !rows.some((v) => v.volume > 0) && (
                     <p className="amber">
-                      Este activo no publica volumen. Desactiva este filtro para
-                      ver cruces.
+                      {tr(
+                        "Este activo no publica volumen. Desactiva este filtro para ver cruces.",
+                      )}
                     </p>
                   )}
                 {filters.length > 0 && (
                   <button className="green" onClick={() => U([])}>
-                    Usar solo cruce EMA
+                    {tr("Usar solo cruce EMA")}
                   </button>
                 )}
                 {["RSI", "MACD", "Volumen"].map((k) => (
@@ -1454,15 +1524,15 @@ function App() {
                       checked={filters.includes(k)}
                       onChange={() => U(toggle(filters, k))}
                     />{" "}
-                    {k}{" "}
+                    {tr(k)}{" "}
                   </label>
                 ))}
                 <p>
-                  Salida de zona RSI en las últimas 5 velas, MACD a favor y
-                  volumen mínimo relativo. La señal opuesta indica cierre y
-                  reversión.
+                  {tr(
+                    "Salida de zona RSI en las últimas 5 velas, MACD a favor y volumen mínimo relativo. La señal opuesta indica cierre y reversión.",
+                  )}
                 </p>
-                <h4>Mostrar en gráfico</h4>
+                <h4>{tr("Mostrar en gráfico")}</h4>
                 <div className="fields">
                   {Object.keys(colors)
                     .filter((k) => !["D", "Señal", "Base", "Baja"].includes(k))
@@ -1473,11 +1543,11 @@ function App() {
                           checked={shown.includes(k)}
                           onChange={() => V(toggle(shown, k))}
                         />{" "}
-                        {k}
+                        {tr(k)}
                       </label>
                     ))}
                 </div>
-                <h4>Periodos y niveles</h4>
+                <h4>{tr("Periodos y niveles")}</h4>
                 {inputs(Object.keys(defaults).slice(0, -4))}
                 <button
                   className="primary"
@@ -1494,7 +1564,7 @@ function App() {
                     M("");
                   }}
                 >
-                  Restablecer estrategia
+                  {tr("Restablecer estrategia")}
                 </button>
               </>
             )}
