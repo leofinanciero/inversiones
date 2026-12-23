@@ -503,6 +503,14 @@ export default function Picks({
             públicos no reproducen los puntajes propietarios del Excel.
           </p>
           <p>
+            * Las métricas de cinco años se complementan con datos históricos de
+            la SEC cuando el cierre corresponde al mismo ejercicio. Si no hay
+            cinco años comparables se muestra un guion. Los estados de Yahoo
+            pueden usar ingresos operativos si faltan las ventas totales. Los
+            puntajes con datos vencidos quedan fuera de los filtros
+            fundamentales.
+          </p>
+          <p>
             Velas diarias de Yahoo Finance. La tendencia es alcista si EMA 9
             supera EMA 21, precio supera EMA 50, histograma MACD positivo y RSI
             &lt;70. Bajista con las relaciones inversas y RSI &gt;30. En los
@@ -538,10 +546,14 @@ export default function Picks({
             Velas completas <b>{radar.full ?? "—"}</b>
           </span>
           <span>
-            Yahoo <b>{radar.yahoo ?? 0}</b> · Estados vigentes{" "}
+            Yahoo <b>{radar.yahoo ?? 0}</b> · Estados actualizados{" "}
             <b>{radar.financial ?? "—"}</b> · Yahoo parcial{" "}
             <b>{radar.partial ?? "—"}</b> · Revisados{" "}
             <b>{radar.attempted ?? 0}</b>
+          </span>
+          <span>
+            Con los 10 criterios{" "}
+            <b>{merged.filter((a) => a.A !== "Incompleto").length}</b>
           </span>
           <span>Lote {Math.ceil((radar.progress || 0) / 20)} / 50</span>
           <progress value={radar.progress || 0} max="1000" />
@@ -886,11 +898,13 @@ function PickRow({
             <td key={k}>
               <span
                 title={
-                  old
-                    ? "Excel del 17 dic 2026"
-                    : mixed
-                      ? "Cálculo con criterios públicos."
-                      : labels[k]
+                  a.historyEnd && ["H", "K", "L"].includes(k)
+                    ? "Histórico SEC · " + a.historyEnd
+                    : old
+                      ? "Excel del 17 dic 2026"
+                      : mixed
+                        ? "Cálculo con criterios públicos."
+                        : labels[k]
                 }
                 className={
                   k === "estimate" && a.partial ? "" : color(k, a[k], a)
@@ -899,7 +913,13 @@ function PickRow({
                 {k === "estimate" && a.partial
                   ? a.estimate + "/" + a.partial
                   : fmt(k, a[k])}
-                {old ? " †" : mixed ? " ≈" : ""}
+                {a.historyEnd && ["H", "K", "L"].includes(k) && a[k] != null
+                  ? " *"
+                  : old
+                    ? " †"
+                    : mixed
+                      ? " ≈"
+                      : ""}
               </span>
             </td>
           );
@@ -922,7 +942,35 @@ function PickRow({
               </button>
               {!original && (
                 <details className="rowSources">
-                  <summary>Fuentes y fechas</summary>
+                  <summary>Fuentes y puntaje</summary>
+                  {a.criteria?.map((v, i) => (
+                    <span
+                      key={i}
+                      className={v === null ? "" : v ? "green" : "red"}
+                    >
+                      {
+                        [
+                          "ROIC",
+                          "ROE y deuda",
+                          "FCF / utilidad",
+                          "EV / EBIT",
+                          "P/E",
+                          "FCF yield",
+                          "Precio / ventas",
+                          "Piotroski",
+                          "Altman",
+                          "Beneish",
+                        ][i]
+                      }{" "}
+                      · {v === null ? "Sin dato" : v ? "1 punto" : "0 puntos"}
+                    </span>
+                  ))}
+                  {a.historyEnd && (
+                    <span>Histórico 5 años · SEC · {a.historyEnd}</span>
+                  )}
+                  {report?.ttm?.values?.operatingRevenue && (
+                    <span>Ventas según ingresos operativos</span>
+                  )}
                   <span>
                     {a.A} {a.B != null ? "· " + a.B + "/10 en Excel" : ""}
                   </span>

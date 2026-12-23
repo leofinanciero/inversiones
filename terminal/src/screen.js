@@ -1,3 +1,4 @@
+import fiveYears from "./fiveYears.json" with { type: "json" };
 import { analyze, defaults } from "./quant.js";
 const num = Number.isFinite;
 const divide = (a, b) => (num(a) && num(b) && b !== 0 ? a / b : null);
@@ -81,6 +82,19 @@ export function mergePick(base, quote = {}, report) {
       a[k] = v;
       fresh.add(k);
     }
+  const historic = fiveYears[base.D];
+  if (
+    historic &&
+    report?.annual?.end &&
+    Math.abs(Date.parse(report.annual.end) - Date.parse(historic.end)) <=
+      7 * 86400000
+  ) {
+    for (const k of ["H", "K", "L"])
+      if (!num(a[k]) && num(historic[k])) {
+        a[k] = historic[k];
+        a.historyEnd = historic.end;
+      }
+  }
   if (a.Z > 0 && quote.E > 0) {
     a.AB = a.Z / quote.E - 1;
   }
@@ -157,6 +171,13 @@ export function mergePick(base, quote = {}, report) {
             ? "Neutral"
             : "Descartada";
   const alarms = [];
+  if (report?.stale || report?.quoteStale) {
+    alarms.push("Datos guardados");
+    a.A = "Incompleto";
+    a.outdated = true;
+  }
+  a.criteria = [...quality, ...price, ...health];
+
   if (num(a.AF) && a.AF < 1.81) alarms.push("Altman en riesgo");
   if (num(a.AG) && a.AG > -1.78) alarms.push("Revisar Beneish");
   if (num(a.G) && num(a.H) && a.G < a.H) alarms.push("ROIC bajo su media");
@@ -206,8 +227,12 @@ export function color(k, x, a) {
       return band(x >= 0.15, x < 0.1);
     case "J":
       return band(x >= 0.4, x < 0);
+    case "ps":
+      return band(x > 0 && x <= 2, x >= 5);
+    case "V":
+      return band(x > 0 && x <= 15, x >= 30);
     case "X":
-      return band(x > 0 && x <= 10, x >= 20 || x < 0);
+      return band(x > 0 && x <= 10, x >= 20 || x <= 0);
     case "Y":
       return band(x >= 0.04, x <= 0.02);
     case "AB":

@@ -127,3 +127,13 @@ test("Piotroski, Altman, Beneish, ROIC medio y crecimiento de cinco años", () =
     ) < 1e-8,
   );
 });
+test("Datos de 5 años solo del mismo ejercicio y excluye respaldo vencido", () => {
+  const r = { annual: { end: "2026-09-30" }, stale: true };
+  const x = mergePick({ D: "AAPL" }, {}, r);
+  assert.ok(x.H > 0 && x.L > 0 && x.K > 0);
+  assert.equal(matches({ ...x, estimate: 10 }, { min: 7 }), false);
+  assert.equal(
+    mergePick({ D: "AAPL" }, {}, { annual: { end: "2027-09-30" } }).H,
+    undefined,
+  );
+});

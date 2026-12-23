@@ -7,6 +7,11 @@ export const buying = {
 };
 export function matches(a, f) {
   if (
+    (a.unavailable || a.outdated) &&
+    (f.min || f.health || f.price || f.quality)
+  )
+    return false;
+  if (
     f.min &&
     (!(a.estimate >= Number(f.min)) || (a.partial && a.partial < 10))
   )
