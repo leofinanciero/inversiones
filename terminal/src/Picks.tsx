@@ -275,7 +275,11 @@ export default function Picks({
             if (!Number.isFinite(q[key]) && Number.isFinite(local.quote[key]))
               q[key] = local.quote[key];
         const report =
-          local?.report?.ttm && local.at >= (bg?.reportAt || 0)
+          local?.report?.ttm &&
+          (!bg?.report?.ttm ||
+            local.report.ttm.end > bg.report.ttm.end ||
+            (local.report.ttm.end === bg.report.ttm.end &&
+              local.at >= (bg.reportAt || 0)))
             ? local.report
             : bg?.report || local?.report;
         const unavailable =
@@ -310,7 +314,15 @@ export default function Picks({
               ? "Cotización vencida"
               : "Sin cotización reciente";
         }
-        return { ...merged, unavailable };
+        return {
+          ...merged,
+          C:
+            [local?.report?.company, report?.company, a.C].find(
+              (name) => name && name !== a.D,
+            ) || a.C,
+          profile: local?.report || report,
+          unavailable,
+        };
       }),
     [universe, cache, radar],
   );
@@ -407,7 +419,24 @@ export default function Picks({
       clearTimeout(priceTimer);
       clearTimeout(reportTimer);
     };
-  }, [ids, auto, original]);
+  }, [ids, auto, original, focus]);
+  useEffect(() => {
+    if (!expand || original || !auto || demo) return;
+    const abort = new AbortController();
+    request("/api/monitor?symbol=" + encodeURIComponent(ticker(expand)), {
+      signal: abort.signal,
+    })
+      .then((r) => r.json())
+      .then((report) => {
+        if (!abort.signal.aborted)
+          update((old) => ({
+            ...old,
+            [expand]: { ...old[expand], report, at: Date.now() },
+          }));
+      })
+      .catch(() => {});
+    return () => abort.abort();
+  }, [expand, auto, original, focus]);
   const latest = Math.max(0, ...data.map((a) => a.checked || 0));
   function filter(bucket) {
     B(bucket);
@@ -876,7 +905,7 @@ function PickRow({
               className="picklabel"
               aria-expanded={expanded}
               onClick={expand}
-              title={tr(a.C)}
+              title={a.C}
             >
               <b>
                 {a.D}{" "}
@@ -945,6 +974,53 @@ function PickRow({
         <tr className="pickdetail">
           <td colSpan={keys.length + 1}>
             <div>
+              <section className="companyBio">
+                <strong>
+                  {a.D} · {a.C}
+                </strong>
+                <p>
+                  {a.profile?.description ||
+                    tr(
+                      a.profile || demo
+                        ? "Descripción no disponible"
+                        : "Consultando descripción…",
+                    )}
+                </p>
+                {!demo && (
+                  <small>
+                    {a.profile?.finviz && (
+                      <a
+                        href={
+                          "https://finviz.com/quote.ashx?t=" +
+                          encodeURIComponent(ticker(a.D))
+                        }
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Finviz ↗　
+                      </a>
+                    )}
+                    <a
+                      href={
+                        "https://finance.yahoo.com/quote/" +
+                        encodeURIComponent(ticker(a.D)) +
+                        "/profile/"
+                      }
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Yahoo Finance ↗
+                    </a>
+                    {report?.ttm && (
+                      <>
+                        　TTM · {report.dates?.sales || report.ttm.end}　
+                        {tr("Balance")} ·{" "}
+                        {report.dates?.assets || report.ttm.end}
+                      </>
+                    )}
+                  </small>
+                )}
+              </section>
               <button className="green" onClick={() => open(ticker(a.D))}>
                 <ChartCandlestick />
                 {tr("Gráfico")}
@@ -1049,13 +1125,15 @@ function PickRow({
                   {report?.partial && (
                     <span>
                       {tr("Yahoo Finance · métricas parciales ·")}{" "}
-                      {new Date(report.at).toLocaleString(locale())}
+                      {new Date(report.checked || report.at).toLocaleString(
+                        locale(),
+                      )}
                     </span>
                   )}
                   {report?.ttm ? (
                     <>
                       <a href={report.ttm.url} target="_blank" rel="noreferrer">
-                        {tr(report.source || "EDGAR")} · {report.ttm.end} ↗
+                        {tr(report.source || "EDGAR")} · TTM {report.ttm.end} ↗
                       </a>
                       <a
                         href={report.annual.url}

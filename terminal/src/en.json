@@ -101,7 +101,7 @@
   "Sin dato": "No data",
   "Ver noticias de": "View news for",
   "Noticias ·": "News ·",
-  "Consulta": "Updated",
+  "Consulta": "Checked",
   "Consultando…": "Fetching…",
   "· cada 30 s": "· every 30 s",
   "Google Noticias": "Google News",
@@ -392,5 +392,10 @@
   "Estrategia": "Strategy",
   "Operaciones": "Trades",
   "Técnicos": "Technicals",
-  "Publicado": "Published"
+  "Publicado": "Published",
+  "Ingresos TTM interanual": "Revenue TTM YoY",
+  "EPS TTM interanual": "EPS TTM YoY",
+  "Balance": "Balance sheet",
+  "Consultando descripción…": "Loading company overview…",
+  "Descripción no disponible": "Company overview unavailable"
 }

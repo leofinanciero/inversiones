@@ -78,7 +78,8 @@ export function decode(doc, s, fx = {}) {
         !/^\d{4}-\d\d-\d\d$/.test(date) ||
         !Number.isFinite(value) ||
         point.currencyCode !== currency ||
-        (field in flows && point.periodType !== (isAnnual ? "12M" : "TTM"))
+        (field in flows &&
+          !(isAnnual ? ["12M"] : ["TTM", "12M"]).includes(point.periodType))
       )
         continue;
       const id = (isAnnual ? "A" : "T") + date;
@@ -134,41 +135,92 @@ export function decode(doc, s, fx = {}) {
       r.liabilities = r.assets - r.equity;
       r.estimatedLiabilities = true;
     }
-  const rows = [...records.values()]
-    .filter(
-      (x) => x.assets > 0 && Number.isFinite(x.net) && Number.isFinite(x.sales),
-    )
-    .sort((a, b) => b.end.localeCompare(a.end));
-  const years = rows.filter((x) => x.annual);
+  const rows = [...records.values()].sort(
+    (a, b) => b.end.localeCompare(a.end) || Number(a.annual) - Number(b.annual),
+  );
+  const years = rows.filter(
+    (x) =>
+      x.annual &&
+      x.assets > 0 &&
+      Number.isFinite(x.net) &&
+      Number.isFinite(x.sales),
+  );
   if (!years.length) throw Error("Sin estados anuales USD");
+  // Income and cash flows are rolling 12-month amounts. Balance sheet items are point-in-time.
+  const latest = { end: years[0].end, annual: true },
+    dates = {};
+  for (const row of rows) {
+    for (const k of [...Object.keys(flows), ...Object.keys(balances)]) {
+      if (!Number.isFinite(row[k]) || Number.isFinite(latest[k])) continue;
+      latest[k] = row[k];
+      dates[k] = row.end;
+      if (k === "sales" && row.operatingRevenue) latest.operatingRevenue = true;
+      if (k === "liabilities" && row.estimatedLiabilities)
+        latest.estimatedLiabilities = true;
+      if (["net", "cash"].includes(k) && row[k + "Basis"])
+        latest[k + "Basis"] = row[k + "Basis"];
+      if (row.end > latest.end) latest.end = row.end;
+      if (!row.annual && row.end >= years[0].end) latest.annual = false;
+    }
+  }
+  const growth = {};
+  for (const [k, id] of [
+    ["sales", "rev1"],
+    ["eps", "eps1"],
+  ]) {
+    const prior = rows.find(
+      (r) =>
+        Number.isFinite(r[k]) &&
+        Math.abs((Date.parse(dates[k]) - Date.parse(r.end)) / 86400000 - 365) <
+          12,
+    );
+    if (prior?.[k] > 0) growth[id] = 100 * (latest[k] / prior[k] - 1);
+  }
+  const peers = [latest];
+  for (let i = 1; i <= 5; i++) {
+    const prev = rows.find(
+      (r) =>
+        r.assets > 0 &&
+        Number.isFinite(r.sales) &&
+        Number.isFinite(r.net) &&
+        Math.abs(
+          (Date.parse(latest.end) - Date.parse(r.end)) / 86400000 - i * 365.25,
+        ) < 12,
+    );
+    if (!prev) break;
+    peers.push(prev);
+  }
   return {
     years,
+    latest,
+    dates,
+    growth,
+    rolling: scoreYears(peers.map(year)),
     fx: currency === "USD" ? undefined : fx[currency],
-    latest: rows.find((x) => !x.annual && x.end > years[0].end) || years[0],
   };
 }
 let next = 0,
   blocked = 0;
 const active = new Map();
-export function series(s) {
+export function series(s, fresh = false) {
   if (!/^[A-Z0-9][A-Z0-9.-]{0,19}$/.test(s)) return Promise.resolve(null);
   if (active.has(s)) return active.get(s);
-  const job = load(s).finally(() => active.delete(s));
+  const job = load(s, fresh).finally(() => active.delete(s));
   active.set(s, job);
   return job;
 }
-async function load(s) {
+async function load(s, fresh) {
   const file = ".pulso/yf4-" + s + ".json";
   let old;
   try {
     old = JSON.parse(readFileSync(file));
   } catch {}
-  if (old && Date.now() - old.at < 86400000) return old;
+  if (!fresh && old?.dates && Date.now() - old.at < 86400000) return old;
   const fallback = old ? { ...old, stale: true } : null;
   const start = Math.max(next, Date.now());
   if (blocked > Date.now() || start > Date.now() + 15000) return fallback;
   next = start + 1500;
-  await wait(start - Date.now());
+  await wait(Math.max(0, start - Date.now()));
   if (blocked > Date.now()) return fallback;
   try {
     const url =
@@ -286,5 +338,7 @@ export function yahooReport(s, data) {
     shares: latest.shares ?? years[0].shares,
     shareDate: latest.shares ? latest.end : years[0].end,
     history: scoreYears(years.map(year)),
+    rolling: data.rolling,
+    dates: data.dates,
   };
 }

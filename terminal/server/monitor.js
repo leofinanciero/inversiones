@@ -1,6 +1,7 @@
+import { finviz } from "./finviz.js";
 import { series, yahooReport } from "./series.js";
 import { readFileSync, writeFileSync, renameSync } from "node:fs";
-import { marketSnapshot, quotePartial } from "./yahoo.js";
+import { companyProfile, marketSnapshot, quotePartial } from "./yahoo.js";
 import { qualityHistory, qualityAt } from "./quality.js";
 const symbols = JSON.parse(readFileSync("data/sec-symbols.json"));
 const filings = JSON.parse(readFileSync("data/filings.json"));
@@ -220,12 +221,22 @@ async function stored(id, ttl, load) {
     return old ? { ...old, stale: true } : null;
   }
 }
-export async function monitor(s, market) {
+const pending = new Map();
+export function monitor(s, market, fresh = false) {
+  const id = s.replaceAll(".", "-");
+  if (!pending.has(id))
+    pending.set(
+      id,
+      loadReport(id, market, fresh).finally(() => pending.delete(id)),
+    );
+  return pending.get(id);
+}
+async function loadReport(s, market, fresh) {
   const ticker = s.replaceAll(".", "-");
   const cik = symbols[ticker];
-  const [yf, quote] = await Promise.all([
-    series(ticker),
-    stored("quote-v3-" + ticker, 300000, async () => {
+  const [yf, snapshot, fv] = await Promise.all([
+    series(ticker, fresh),
+    stored("quote-v3-" + ticker, fresh ? 0 : 300000, async () => {
       const first = await marketSnapshot(ticker, true).catch(() => null);
       if (first?.cap > 0) return first;
       const second = await quotePartial(ticker).catch(() => null);
@@ -236,10 +247,33 @@ export async function monitor(s, market) {
         picks: { ...first?.picks, ...second?.picks },
       };
     }),
+    fresh ? finviz(ticker) : null,
   ]);
+  const quote = {
+    ...snapshot,
+    cap: (snapshot?.stale ? fv?.cap : null) ?? snapshot?.cap ?? fv?.cap,
+    shares:
+      (snapshot?.stale ? fv?.shares : null) ?? snapshot?.shares ?? fv?.shares,
+    picks: {
+      ...fv?.picks,
+      ...Object.fromEntries(
+        Object.entries(snapshot?.picks || {}).filter(([, v]) =>
+          Number.isFinite(v),
+        ),
+      ),
+    },
+  };
+  const profile = {
+    company: snapshot?.company || fv?.company,
+    description: fv?.description || snapshot?.description,
+    finviz: !!fv,
+    checked: Date.now(),
+  };
+  if (fresh && !profile.description)
+    profile.description = await companyProfile(ticker).catch(() => undefined);
   const sec =
     !yf && Number.isInteger(cik)
-      ? await stored("filing-v3-" + cik, 3600000, () => edgar(cik))
+      ? await stored("filing-v3-" + cik, fresh ? 0 : 3600000, () => edgar(cik))
       : null;
   const backup = filings[ticker];
   const report = yf
@@ -248,6 +282,10 @@ export async function monitor(s, market) {
   if (yf && backup) report.company = backup.company;
   if (!report)
     return {
+      ...profile,
+      picks: quote.picks,
+      cap: quote.cap,
+      partial: true,
       error: "Sin estados compatibles en USD de Yahoo Finance o EDGAR.",
     };
   let shares = report.fx ? null : quote?.shares || report.shares,
@@ -269,6 +307,8 @@ export async function monitor(s, market) {
   });
   return {
     ...report,
+    ...profile,
+    company: profile.company || report.company,
     ...supplement(report, backup, quote, cap),
     annual: enrich(report.annual),
     ttm: enrich(report.ttm),
@@ -282,6 +322,9 @@ export async function monitor(s, market) {
 
 export function supplement(report, backup, quote, cap) {
   const picks = { ...qualityAt(report.history, cap), ...quote?.picks };
+  const rolling = qualityAt(report.rolling, cap);
+  for (const [k, v] of Object.entries(rolling))
+    if (Number.isFinite(v)) picks[k] = v;
   const secFields = [];
   if (report.fx) delete picks.enterprise;
   if (

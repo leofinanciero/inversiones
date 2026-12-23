@@ -116,14 +116,16 @@ const radar = scanner(
   (s) => market(s, "scan"),
   (s) => api("/api/monitor", s),
 );
-async function api(path, s) {
+async function api(path, s, fresh = false) {
   if (path === "/api/radar") return radar.snapshot();
   if (path === "/api/picks")
     return memo("picks", 3600000, () =>
       JSON.parse(readFileSync("data/picks.json", "utf8")),
     );
   if (path === "/api/monitor")
-    return memo("monitor:" + s, 60000, () => monitor(s, market));
+    return fresh
+      ? monitor(s, market, true)
+      : memo("monitor:" + s, 60000, () => monitor(s, market));
   if (path === "/api/news")
     return memo("news:" + s, 29000, () => headlines(s, get));
   if (path === "/api/info" || path === "/api/cached") {
@@ -133,7 +135,7 @@ async function api(path, s) {
         error:
           meta.error || "Informes corporativos disponibles solo para acciones.",
       };
-    return memo("fundamentals:" + s, 300000, () => fundamentals(s));
+    return fundamentals(s);
   }
   const d = await market(s, "1D");
   return { ...d, bars: d.bars?.slice(-740) };
@@ -192,7 +194,7 @@ const server = createServer(async (req, res) => {
         !valid(s || ""))
     )
       return res.writeHead(400).end();
-    const result = await api(path, s).catch(() => ({
+    const result = await api(path, s, true).catch(() => ({
       error: "No se pudo recuperar el informe.",
     }));
     res.setHeader("Cache-Control", "no-store");

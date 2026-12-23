@@ -7,8 +7,6 @@ function summary(html, s) {
   }
   throw Error("Sin resumen");
 }
-const rate = (a, b) =>
-  Number.isFinite(a) && b ? (100 * (a - b)) / Math.abs(b) : null;
 import { get as httpsGet } from "node:https";
 function get(url) {
   return new Promise((resolve, reject) => {
@@ -48,13 +46,9 @@ export async function fallback(s) {
           "/",
       )
     ).text();
-  const [stats, financials] = await Promise.allSettled([
-    page("key-statistics"),
-    page("financials"),
-  ]);
   const result = {};
-  if (stats.status === "fulfilled") {
-    const a = summary(stats.value, s),
+  {
+    const a = summary(await page("key-statistics"), s),
       d = a.summaryDetail,
       k = a.defaultKeyStatistics;
     const raw = (v) => (Number.isFinite(v?.raw) ? v.raw : null);
@@ -77,24 +71,6 @@ export async function fallback(s) {
           ? null
           : raw(a.financialData.earningsGrowth) * 100,
     });
-  }
-  if (financials.status === "fulfilled") {
-    const html = financials.value,
-      a = summary(html, s);
-    const reports = a.incomeStatementHistory?.incomeStatementHistory;
-    result.rev1 = rate(
-      reports?.[0]?.totalRevenue?.raw,
-      reports?.[1]?.totalRevenue?.raw,
-    );
-    const row =
-      html.match(/title="Diluted EPS">Diluted EPS[\s\S]*?<\/tr>/)?.[0] || "";
-    const cell = (i) =>
-      parseFloat(
-        row
-          .match(new RegExp('data-testid-cell="p' + i + '"[^>]*>([^<]*)'))?.[1]
-          ?.replaceAll(",", ""),
-      );
-    result.eps1 = rate(cell(1), cell(2));
   }
   return result;
 }
@@ -119,6 +95,10 @@ export async function marketSnapshot(s, allowPartial = false) {
   if (a.price.currency !== "USD" || !Number.isFinite(cap) || cap <= 0)
     throw Error("Sin capitalización en USD");
   return {
+    company: a.price.longName || a.price.shortName,
+    description:
+      a.assetProfile?.longBusinessSummary ||
+      a.summaryProfile?.longBusinessSummary,
     cap,
     shares: Number.isFinite(shares) && shares > 0 ? shares : null,
     picks: {
@@ -203,4 +183,17 @@ export async function quotePartial(symbol) {
     } catch {}
   }
   throw Error("Sin métricas de cotización");
+}
+
+export async function companyProfile(s) {
+  const html = (
+    await get(
+      "https://finance.yahoo.com/quote/" + encodeURIComponent(s) + "/profile/",
+    )
+  ).text();
+  const info = summary(html, s);
+  return (
+    info.assetProfile?.longBusinessSummary ||
+    info.summaryProfile?.longBusinessSummary
+  );
 }

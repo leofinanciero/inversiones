@@ -380,7 +380,7 @@ function App() {
       active = false;
       clearInterval(timer);
     };
-  }, [s]);
+  }, [s, focus, tab === "Fundamentales"]);
   useEffect(() => {
     if (!["Noticias", "PICKS"].includes(tab)) return;
     let active = true;
@@ -1119,7 +1119,11 @@ function App() {
             />
           )}
           {tab === "Monitor" && (
-            <Monitor key={s} symbol={s} search={() => M("Buscar activo")} />
+            <Monitor
+              key={s + ":" + focus}
+              symbol={s}
+              search={() => M("Buscar activo")}
+            />
           )}
           {tab === tabs[0] && (
             <div className="metrics">
@@ -1202,7 +1206,7 @@ function App() {
               </div>
               {info.updated && (
                 <p>
-                  {tr(info.stale ? "Caché vencida" : "Caché")} ·{" "}
+                  {tr(info.stale ? "Caché vencida" : "Consulta")} ·{" "}
                   {new Date(info.updated).toLocaleString(locale())}
                   {tr(" · Fecha de resultados estimada")}
                 </p>
@@ -1219,9 +1223,12 @@ function App() {
                   DividendYield: "Dividendo",
                   MarketCapitalization: "Cap. bursátil",
                   rev0: "Ingresos trim. interanual",
-                  rev1: "Ingresos anual",
+                  rev1:
+                    info.version === 2
+                      ? "Ingresos TTM interanual"
+                      : "Ingresos anual",
                   eps0: "EPS trim. interanual",
-                  eps1: "EPS anual",
+                  eps1: info.version === 2 ? "EPS TTM interanual" : "EPS anual",
                   calendar: "Próximo informe",
                 }).map(([k, label]) => {
                   const v = o[k];

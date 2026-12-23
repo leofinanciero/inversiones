@@ -30,6 +30,10 @@ export function compactReport(r) {
   return {
     picks,
     source: r.source,
+    company: r.company,
+    dates: r.dates
+      ? { sales: r.dates.sales, assets: r.dates.assets }
+      : undefined,
     fx: r.fx,
     secSupplement: r.secSupplement,
     at: r.at,

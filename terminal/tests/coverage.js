@@ -16,7 +16,7 @@ const item = (name, raw, asOfDate = "2025-12-31", currencyCode = "USD") => ({
     },
   ],
 });
-test("Yahoo: moneda, ticker, capex y cierre coincidente de flujos y balance", () => {
+test("Yahoo: moneda, ticker, capex y fechas independientes de flujos TTM y balance", () => {
   const result = [
     item("annualOperatingRevenue", 100),
     item("annualTotalAssets", 80),
@@ -28,7 +28,10 @@ test("Yahoo: moneda, ticker, capex y cierre coincidente de flujos y balance", ()
   ];
   const read = () => decode({ timeseries: { result } }, "ABC");
   assert.throws(() => decode({ timeseries: { result } }, "XYZ"));
-  assert.equal(read().latest.sales, 100);
+  assert.equal(read().latest.sales, 110);
+  assert.equal(read().years[0].sales, 100);
+  assert.equal(read().dates.sales, "2026-03-31");
+  assert.equal(read().dates.assets, "2025-12-31");
   assert.equal(read().latest.debt, undefined);
   assert.equal(read().latest.capex, 3);
   result.push(item("quarterlyTotalAssets", 90, "2026-03-31"));

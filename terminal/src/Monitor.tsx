@@ -118,6 +118,9 @@ export default function Monitor({
     <div className="finrow" key={k}>
       <div>
         {tr(labels[k])}
+        {!annual && data.dates?.[k] && data.dates[k] !== r.end && (
+          <small className="amber">{data.dates[k]}</small>
+        )}
         {details && (
           <small>
             {tr(
@@ -160,7 +163,7 @@ export default function Monitor({
         </button>
         <div className="switch">
           <button className={!annual ? "on" : ""} onClick={() => A(false)}>
-            {tr("Últimos 12 meses")}
+            TTM · {tr("Últimos 12 meses")}
           </button>
           <button className={annual ? "on" : ""} onClick={() => A(true)}>
             {tr("Ejercicio fiscal")}
@@ -186,6 +189,7 @@ export default function Monitor({
         <>
           <div className="monmeta">
             <span>
+              {!annual && "TTM · "}
               {tr("Cierre ")}
               <b>{r.end}</b> · {tr(data.source || "EDGAR")}{" "}
               {r.filed && tr(" · Publicado ") + r.filed}{" "}
@@ -217,6 +221,14 @@ export default function Monitor({
               )}
             </span>
           </div>
+          {!annual && data.dates && (
+            <p>
+              {tr("Ingresos")} TTM · {data.dates.sales}　{tr("Balance")} ·{" "}
+              {data.dates.assets}
+              {data.finviz && "　Yahoo Finance + Finviz"}　{tr("Consulta")} ·{" "}
+              {new Date(data.checked).toLocaleString(locale())}
+            </p>
+          )}
           {(data.stale || data.quoteStale) && (
             <p className="amber">
               {tr("Actualización pendiente. Se muestran datos guardados.")}
@@ -443,7 +455,15 @@ function Compare({ symbol, data, annual, details, show }) {
                   </div>
                   {snapshots[i] ? (
                     <a href={snapshots[i].url} target="_blank" rel="noreferrer">
+                      {!annual && "TTM · "}
                       {snapshots[i].end} ↗
+                      {!annual &&
+                        companies[i]?.dates?.assets &&
+                        companies[i].dates.assets !== snapshots[i].end && (
+                          <small>
+                            {tr("Balance")} · {companies[i].dates.assets}
+                          </small>
+                        )}
                     </a>
                   ) : (
                     <small title={tr(companies[i]?.error)}>
