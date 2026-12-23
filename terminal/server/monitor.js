@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync, renameSync } from "node:fs";
 import { marketSnapshot } from "./yahoo.js";
 import { qualityHistory, qualityAt } from "./quality.js";
 const symbols = JSON.parse(readFileSync("data/sec-symbols.json"));
+const filings = JSON.parse(readFileSync("data/filings.json"));
 const concepts = {
   sales: [
     "RevenueFromContractWithCustomerExcludingAssessedTax",
@@ -226,10 +227,11 @@ export async function monitor(s, market) {
       error:
         "Sin registro en el directorio de la SEC. Elige una acción estadounidense como NVDA o AAPL.",
     };
-  const [report, quote] = await Promise.all([
+  const [latest, quote] = await Promise.all([
     stored("filing-v3-" + cik, 3600000, () => edgar(cik)),
     stored("quote-v2-" + ticker, 300000, () => marketSnapshot(ticker)),
   ]);
+  const report = latest ?? (filings[ticker] && {...filings[ticker], stale:true});
   if (!report)
     return {
       error:
