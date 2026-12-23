@@ -511,6 +511,12 @@ export default function Picks({
             fundamentales.
           </p>
           <p>
+            Los estados en otras divisas se expresan en USD al tipo de
+            referencia del BCE o Frankfurter, el mismo para todos los periodos.
+            Para estos activos se exige capitalización cotizada en USD. Las
+            fuentes complementarias aparecen en el desglose de cada activo.
+          </p>
+          <p>
             Velas diarias de Yahoo Finance. La tendencia es alcista si EMA 9
             supera EMA 21, precio supera EMA 50, histograma MACD positivo y RSI
             &lt;70. Bajista con las relaciones inversas y RSI &gt;30. En los
@@ -546,8 +552,9 @@ export default function Picks({
             Velas completas <b>{radar.full ?? "—"}</b>
           </span>
           <span>
-            Yahoo <b>{radar.yahoo ?? 0}</b> · Estados actualizados{" "}
-            <b>{radar.financial ?? "—"}</b> · Yahoo parcial{" "}
+            Conversión a USD <b>{radar.foreign ?? 0}</b> · Complemento SEC{" "}
+            <b>{radar.supplemented ?? 0}</b> · Yahoo <b>{radar.yahoo ?? 0}</b> ·
+            Estados actualizados <b>{radar.financial ?? "—"}</b> · Yahoo parcial{" "}
             <b>{radar.partial ?? "—"}</b> · Revisados{" "}
             <b>{radar.attempted ?? 0}</b>
           </span>
@@ -999,6 +1006,26 @@ function PickRow({
                       href={suspended[a.D].url}
                     >
                       Nasdaq · suspensión por fusión {suspended[a.D].date} ↗
+                    </a>
+                  )}
+                  {report?.fx && (
+                    <span>
+                      {report.fx.currency} → USD · {report.fx.source} ·{" "}
+                      {report.fx.date} · 1 {report.fx.currency} ={" "}
+                      {Number(report.fx.usd).toPrecision(6)} USD
+                    </span>
+                  )}
+                  {report?.secSupplement && (
+                    <a
+                      href={report.secSupplement.url}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      SEC · {report.secSupplement.date} ·{" "}
+                      {report.secSupplement.keys
+                        .map((k) => labels[k])
+                        .join(", ")}{" "}
+                      ↗
                     </a>
                   )}
                   {report?.partial && (

@@ -1,6 +1,6 @@
 import { series, yahooReport } from "./series.js";
 import { readFileSync, writeFileSync, renameSync } from "node:fs";
-import { marketSnapshot } from "./yahoo.js";
+import { marketSnapshot, quotePartial } from "./yahoo.js";
 import { qualityHistory, qualityAt } from "./quality.js";
 const symbols = JSON.parse(readFileSync("data/sec-symbols.json"));
 const filings = JSON.parse(readFileSync("data/filings.json"));
@@ -49,7 +49,7 @@ export function calculate(values) {
     shares,
   } = values;
   const equity = diff(assets, liabilities),
-    free = diff(cash, capex),
+    free = diff(cash, capex) ?? values.freeCash ?? null,
     price = ratio(cap, shares),
     eps = ratio(net, shares),
     book = ratio(equity, shares);
@@ -225,7 +225,17 @@ export async function monitor(s, market) {
   const cik = symbols[ticker];
   const [yf, quote] = await Promise.all([
     series(ticker),
-    stored("quote-v2-" + ticker, 300000, () => marketSnapshot(ticker)),
+    stored("quote-v3-" + ticker, 300000, async () => {
+      const first = await marketSnapshot(ticker, true).catch(() => null);
+      if (first?.cap > 0) return first;
+      const second = await quotePartial(ticker).catch(() => null);
+      if (!first && !second) throw Error("Cotización no disponible");
+      return {
+        ...first,
+        ...second,
+        picks: { ...first?.picks, ...second?.picks },
+      };
+    }),
   ]);
   const sec =
     !yf && Number.isInteger(cik)
@@ -240,7 +250,7 @@ export async function monitor(s, market) {
     return {
       error: "Sin estados compatibles en USD de Yahoo Finance o EDGAR.",
     };
-  let shares = quote?.shares || report.shares,
+  let shares = report.fx ? null : quote?.shares || report.shares,
     cap = quote?.cap;
   let marketDate = quote?.date,
     estimated = false;
@@ -259,7 +269,7 @@ export async function monitor(s, market) {
   });
   return {
     ...report,
-    picks: { ...qualityAt(report.history, cap), ...quote?.picks },
+    ...supplement(report, backup, quote, cap),
     annual: enrich(report.annual),
     ttm: enrich(report.ttm),
     estimated,
@@ -267,5 +277,31 @@ export async function monitor(s, market) {
     quoteStale: quote?.stale,
     sharesFromSEC: !yf && !quote?.shares,
     marketURL: "https://finance.yahoo.com/quote/" + ticker + "/key-statistics/",
+  };
+}
+
+export function supplement(report, backup, quote, cap) {
+  const picks = { ...qualityAt(report.history, cap), ...quote?.picks };
+  const secFields = [];
+  if (report.fx) delete picks.enterprise;
+  if (
+    report.source &&
+    backup?.history &&
+    Math.abs(Date.parse(backup.annual.end) - Date.parse(report.annual.end)) <=
+      7 * 86400000
+  ) {
+    const sec = qualityAt(backup.history, cap);
+    for (const k of ["G", "H", "K", "L", "N", "O", "AE", "AF", "AG"]) {
+      if (!Number.isFinite(picks[k]) && Number.isFinite(sec[k])) {
+        picks[k] = sec[k];
+        secFields.push(k);
+      }
+    }
+  }
+  return {
+    picks,
+    secSupplement: secFields.length
+      ? { keys: secFields, date: backup.annual.end, url: backup.annual.url }
+      : undefined,
   };
 }

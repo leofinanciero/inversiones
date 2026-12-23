@@ -30,6 +30,8 @@ export function compactReport(r) {
   return {
     picks,
     source: r.source,
+    fx: r.fx,
+    secSupplement: r.secSupplement,
     at: r.at,
     stale,
     quoteStale,
@@ -247,6 +249,8 @@ export function scanner(rows, get, loadFull, loadReport) {
         partial: entries.filter(
           (x) => x.report?.partial && x.reportAt > Date.now() - 86400000,
         ).length,
+        foreign: entries.filter((x) => x.report?.fx).length,
+        supplemented: entries.filter((x) => x.report?.secSupplement).length,
         yahoo: entries.filter(
           (x) =>
             x.report?.source === "Yahoo Finance" &&

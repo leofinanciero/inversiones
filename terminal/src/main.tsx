@@ -644,6 +644,35 @@ function App() {
                 : "Datos de mercado con posible retraso · Operaciones simuladas"}
         </div>
       )}
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "center",
+          background: "#101b2a",
+          borderBottom: "1px solid #26374b",
+        }}
+      >
+        <a
+          href="https://x.com/leofinanciero"
+          target="_blank"
+          rel="noopener noreferrer"
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 8,
+            padding: "9px 12px",
+            color: "#e7eef7",
+            fontWeight: 600,
+            fontSize: 13,
+          }}
+        >
+          <span aria-hidden="true" style={{ fontSize: 18 }}>
+            𝕏
+          </span>{" "}
+          @leofinanciero{" "}
+          <span style={{ color: "#45e1b4" }}>Conectar en X ↗</span>
+        </a>
+      </div>
       <header>
         <div className="brand">
           <Activity size={30} strokeWidth={3} />

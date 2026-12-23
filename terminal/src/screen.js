@@ -52,11 +52,13 @@ export function technical(snapshot) {
 export function mergePick(base, quote = {}, report) {
   const t = report?.ttm?.values || {},
     q = report?.picks || {};
-  const cap = report?.partial
-    ? report.cap
-    : quote.E && t.shares
-      ? quote.E * t.shares
-      : t.cap;
+  const cap = report?.fx
+    ? t.cap
+    : report?.partial
+      ? report.cap
+      : quote.E && t.shares
+        ? quote.E * t.shares
+        : t.cap;
   const updates = {
     ...q,
     ...quote,

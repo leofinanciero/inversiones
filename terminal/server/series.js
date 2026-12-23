@@ -1,6 +1,17 @@
+import { reference } from "./fx.js";
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { setTimeout as wait } from "node:timers/promises";
 const flows = {
+  freeCash: "FreeCashFlow",
+  operatingCash: "CashFlowFromContinuingOperatingActivities",
+  netCommon: "NetIncomeCommonStockholders",
+  netContinuing: "NetIncomeIncludingNoncontrollingInterests",
+  depreciation: "Depreciation",
+  daCombined: "DepreciationAmortizationDepletion",
+  taxRate: "TaxRateForCalcs",
+  sgaGeneral: "GeneralAndAdministrativeExpense",
+  sgaSelling: "SellingAndMarketingExpense",
+  cost: "CostOfRevenue",
   revenue: "OperatingRevenue",
   sales: "TotalRevenue",
   gross: "GrossProfit",
@@ -18,6 +29,12 @@ const flows = {
 };
 const balances = {
   assets: "TotalAssets",
+  longWithLeases: "LongTermDebtAndCapitalLeaseObligation",
+  currentDebt: "CurrentDebtAndCapitalLeaseObligation",
+  cashFinancial: "CashFinancial",
+  equivalents: "CashEquivalents",
+  receivableTotal: "Receivables",
+  capitalInvested: "InvestedCapital",
   liabilities: "TotalLiabilitiesNetMinorityInterest",
   equity: "StockholdersEquity",
   debt: "TotalDebt",
@@ -35,7 +52,17 @@ const types = [
   ...Object.values(flows).map((k) => "trailing" + k),
   ...Object.values(balances).map((k) => "quarterly" + k),
 ];
-export function decode(doc, s) {
+export function decode(doc, s, fx = {}) {
+  const currency = doc.timeseries?.result
+    ?.find(
+      (i) =>
+        i.meta?.symbol?.[0] === s && i.meta?.type?.[0] === "annualTotalAssets",
+    )
+    ?.annualTotalAssets?.filter((x) => Number.isFinite(x?.reportedValue?.raw))
+    .sort((a, b) => b.asOfDate.localeCompare(a.asOfDate))[0]?.currencyCode;
+  const rate = currency === "USD" ? 1 : fx[currency]?.usd;
+  if (!Number.isFinite(rate) || rate <= 0) throw Error("Sin tipo de cambio");
+
   const records = new Map();
   for (const item of doc.timeseries?.result || []) {
     const key = item.meta?.type?.[0];
@@ -50,16 +77,52 @@ export function decode(doc, s) {
       if (
         !/^\d{4}-\d\d-\d\d$/.test(date) ||
         !Number.isFinite(value) ||
-        point.currencyCode !== "USD" ||
+        point.currencyCode !== currency ||
         (field in flows && point.periodType !== (isAnnual ? "12M" : "TTM"))
       )
         continue;
       const id = (isAnnual ? "A" : "T") + date;
       if (!records.has(id)) records.set(id, { end: date, annual: isAnnual });
+      const amount = ["taxRate", "shares"].includes(field)
+        ? value
+        : value * rate;
       records.get(id)[field] = ["capex", "buybacks"].includes(field)
-        ? -value
-        : value;
+        ? -amount
+        : amount;
     }
+  }
+  for (const r of records.values()) {
+    const has = (...xs) => xs.every(Number.isFinite);
+    if (!has(r.net) && has(r.netCommon)) {
+      r.net = r.netCommon;
+      r.netBasis = "NetIncomeCommonStockholders";
+    }
+    if (!has(r.cash) && has(r.freeCash, r.capex)) r.cash = r.freeCash + r.capex;
+    if (!has(r.capex) && has(r.cash, r.freeCash) && r.cash >= r.freeCash)
+      r.capex = r.cash - r.freeCash;
+    if (!has(r.cash) && has(r.operatingCash)) {
+      r.cash = r.operatingCash;
+      r.cashBasis = "CashFlowFromContinuingOperatingActivities";
+    }
+    if (!has(r.da)) r.da = r.depreciation ?? r.daCombined;
+    if (!has(r.sga) && has(r.sgaGeneral, r.sgaSelling))
+      r.sga = r.sgaGeneral + r.sgaSelling;
+    if (!has(r.cashBalance) && has(r.cashFinancial, r.equivalents))
+      r.cashBalance = r.cashFinancial + r.equivalents;
+    if (!has(r.debt) && has(r.longWithLeases, r.currentDebt))
+      r.debt = r.longWithLeases + r.currentDebt;
+    if (!has(r.longDebt) && has(r.longWithLeases))
+      r.longDebt = r.longWithLeases;
+    if (!has(r.gross) && has(r.sales ?? r.revenue, r.cost))
+      r.gross = (r.sales ?? r.revenue) - r.cost;
+  }
+  for (const field of ["receivables"]) {
+    const annual = [...records.values()].filter((r) => r.annual);
+    if (
+      annual.some((r) => r[field] == null) &&
+      annual.every((r) => Number.isFinite(r.receivableTotal))
+    )
+      for (const r of annual) r[field] = r.receivableTotal;
   }
   for (const r of records.values())
     if (r.sales == null && r.revenue != null) {
@@ -80,6 +143,7 @@ export function decode(doc, s) {
   if (!years.length) throw Error("Sin estados anuales USD");
   return {
     years,
+    fx: currency === "USD" ? undefined : fx[currency],
     latest: rows.find((x) => !x.annual && x.end > years[0].end) || years[0],
   };
 }
@@ -94,7 +158,7 @@ export function series(s) {
   return job;
 }
 async function load(s) {
-  const file = ".pulso/yf3-" + s + ".json";
+  const file = ".pulso/yf4-" + s + ".json";
   let old;
   try {
     old = JSON.parse(readFileSync(file));
@@ -127,7 +191,10 @@ async function load(s) {
         Date.now() +
         Math.max(300000, Number(r.headers.get("retry-after")) * 1000 || 0);
     if (!r.ok) throw Error(String(r.status));
-    const result = { ...decode(await r.json(), s), at: Date.now() };
+    const result = {
+      ...decode(await r.json(), s, await reference()),
+      at: Date.now(),
+    };
     writeFileSync(file + ".tmp", JSON.stringify(result));
     renameSync(file + ".tmp", file);
     return result;
@@ -158,7 +225,7 @@ function year(r) {
     da,
   } = r;
   const capital = calc([debt, equity], (d, e) => d + e);
-  const rate = ratio(r.tax, r.pretax);
+  const rate = ratio(r.tax, r.pretax) ?? r.taxRate;
   return {
     end,
     assets,
@@ -200,6 +267,8 @@ export function yahooReport(s, data) {
     provenance: {
       ...flows,
       ...balances,
+      net: r.netBasis || flows.net,
+      cash: r.cashBasis || flows.cash,
       liabilities: r.estimatedLiabilities
         ? "TotalAssets − StockholdersEquity"
         : "TotalLiabilitiesNetMinorityInterest",
@@ -208,6 +277,7 @@ export function yahooReport(s, data) {
   });
   return {
     source: "Yahoo Finance",
+    fx: data.fx,
     at,
     stale,
     company: s,

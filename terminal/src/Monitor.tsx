@@ -185,6 +185,14 @@ export default function Monitor({
             <span>
               Cierre <b>{r.end}</b> · {data.source || "EDGAR"}{" "}
               {r.filed && " · Publicado " + r.filed}{" "}
+              {data.fx && (
+                <span>
+                  {" "}
+                  · {data.fx.currency} a USD · {data.fx.source} {data.fx.date} ·
+                  Tipo de referencia actual. Datos por acción omitidos para
+                  evitar confundir ADR y acciones locales.
+                </span>
+              )}
               {v.operatingRevenue && " · Ingresos operativos"}
             </span>
             <span>
