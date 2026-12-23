@@ -623,16 +623,16 @@ function App() {
             zIndex: 50,
           }}
         >
-          <a style={{ textDecoration: "underline" }} href="./">
-            ← Mercado
+          <a style={{ textDecoration: "underline" }} href="./terminal.html">
+            ← Terminal
           </a>{" "}
           · Precios, señales y resultados ficticios · Informes históricos SEC
         </div>
       )}
       {hosted && !pages && (
         <div style={{ textAlign: "center", padding: 8, background: "#152336" }}>
-          <a href="./" style={{ color: "#45e1b4" }}>
-            ← Mercado
+          <a href="../" style={{ color: "#45e1b4" }}>
+            ← Inicio
           </a>{" "}
           ·{" "}
           {offline
