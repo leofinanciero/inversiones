@@ -137,3 +137,57 @@ test("Datos de 5 años solo del mismo ejercicio y excluye respaldo vencido", () 
     undefined,
   );
 });
+
+test("Comprueba las combinaciones financieramente posibles de aciertos, grupos y filtros", () => {
+  for (let mask = 0; mask < 1024; mask++) {
+    const yes = (i) => !!(mask & (1 << i));
+    // Con cap=100, el FCF se fija para el yield y la utilidad para el P/E.
+    const net = yes(4) ? 10 : 2,
+      free = yes(5) ? 12 : 1;
+    const report = {
+      picks: {
+        G: yes(0) ? 0.25 : 0.08,
+        O: 0.5,
+        enterprise: yes(3) ? 90 : 300,
+        AE: yes(7) ? 7 : 4,
+        AF: yes(8) ? 3 : 1.5,
+        AG: yes(9) ? -2 : -1,
+      },
+      ttm: {
+        values: {
+          cap: 100,
+          roe: yes(1) ? 0.2 : 0.05,
+          free,
+          net,
+          ebit: 10,
+          sales: yes(6) ? 60 : 10,
+        },
+      },
+    };
+    // Independiza FCF/utilidad de FCF yield y de P/E mediante valores factibles.
+    if (yes(2) && !yes(5) && yes(4)) continue;
+    if (!yes(2) && yes(5) && !yes(4)) {
+      report.ttm.values.free = 4;
+      report.ttm.values.net = 5;
+    } else if (yes(2) && !yes(5)) {
+      report.ttm.values.net = 1;
+    } else if (!yes(2) && yes(5)) {
+      report.ttm.values.net = 15;
+    }
+    const a = mergePick({ D: "TEST" }, {}, report);
+    const expected = mask.toString(2).split("1").length - 1;
+    assert.equal(a.estimate, expected, mask.toString(2));
+    assert.equal(a.U + a.AD + a.AJ, expected);
+    assert.equal(matches(a, { min: 8 }), expected >= 8);
+    assert.equal(
+      a.A,
+      expected >= 8
+        ? "Deep Dive"
+        : expected >= 6
+          ? "Watchlist"
+          : expected >= 4
+            ? "Neutral"
+            : "Descartada",
+    );
+  }
+});
