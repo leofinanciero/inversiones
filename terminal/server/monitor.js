@@ -1,3 +1,4 @@
+import { series, yahooReport } from "./series.js";
 import { readFileSync, writeFileSync, renameSync } from "node:fs";
 import { marketSnapshot } from "./yahoo.js";
 import { qualityHistory, qualityAt } from "./quality.js";
@@ -222,20 +223,22 @@ async function stored(id, ttl, load) {
 export async function monitor(s, market) {
   const ticker = s.replaceAll(".", "-");
   const cik = symbols[ticker];
-  if (!Number.isInteger(cik))
-    return {
-      error:
-        "Sin registro en el directorio de la SEC. Elige una acción estadounidense como NVDA o AAPL.",
-    };
-  const [latest, quote] = await Promise.all([
-    stored("filing-v3-" + cik, 3600000, () => edgar(cik)),
+  const [yf, quote] = await Promise.all([
+    series(ticker),
     stored("quote-v2-" + ticker, 300000, () => marketSnapshot(ticker)),
   ]);
-  const report = latest ?? (filings[ticker] && {...filings[ticker], stale:true});
+  const sec =
+    !yf && Number.isInteger(cik)
+      ? await stored("filing-v3-" + cik, 3600000, () => edgar(cik))
+      : null;
+  const backup = filings[ticker];
+  const report = yf
+    ? yahooReport(ticker, yf)
+    : (sec ?? (backup && { ...backup, stale: true }));
+  if (yf && backup) report.company = backup.company;
   if (!report)
     return {
-      error:
-        "No se pudo obtener un 10-K en USD de EDGAR. La cobertura requiere estados US GAAP.",
+      error: "Sin estados compatibles en USD de Yahoo Finance o EDGAR.",
     };
   let shares = quote?.shares || report.shares,
     cap = quote?.cap;
@@ -262,7 +265,7 @@ export async function monitor(s, market) {
     estimated,
     marketDate,
     quoteStale: quote?.stale,
-    sharesFromSEC: !quote?.shares,
+    sharesFromSEC: !yf && !quote?.shares,
     marketURL: "https://finance.yahoo.com/quote/" + ticker + "/key-statistics/",
   };
 }

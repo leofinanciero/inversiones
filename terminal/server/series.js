@@ -1,0 +1,220 @@
+import { readFileSync, renameSync, writeFileSync } from "node:fs";
+import { setTimeout as wait } from "node:timers/promises";
+const flows = {
+  revenue: "OperatingRevenue",
+  sales: "TotalRevenue",
+  gross: "GrossProfit",
+  operating: "OperatingIncome",
+  net: "NetIncome",
+  cash: "OperatingCashFlow",
+  capex: "CapitalExpenditure",
+  tax: "TaxProvision",
+  pretax: "PretaxIncome",
+  buybacks: "RepurchaseOfCapitalStock",
+  eps: "DilutedEPS",
+  da: "DepreciationAndAmortization",
+  sga: "SellingGeneralAndAdministration",
+  ebit: "EBIT",
+};
+const balances = {
+  assets: "TotalAssets",
+  liabilities: "TotalLiabilitiesNetMinorityInterest",
+  equity: "StockholdersEquity",
+  debt: "TotalDebt",
+  cashBalance: "CashAndCashEquivalents",
+  current: "CurrentAssets",
+  due: "CurrentLiabilities",
+  longDebt: "LongTermDebt",
+  retained: "RetainedEarnings",
+  ppe: "NetPPE",
+  receivables: "AccountsReceivable",
+  shares: "OrdinarySharesNumber",
+};
+const types = [
+  ...Object.values({ ...flows, ...balances }).map((k) => "annual" + k),
+  ...Object.values(flows).map((k) => "trailing" + k),
+  ...Object.values(balances).map((k) => "quarterly" + k),
+];
+export function decode(doc, s) {
+  const records = new Map();
+  for (const item of doc.timeseries?.result || []) {
+    const key = item.meta?.type?.[0];
+    if (item.meta?.symbol?.[0] !== s || !types.includes(key)) continue;
+    const isAnnual = key.startsWith("annual"),
+      field = Object.entries({ ...flows, ...balances }).find(
+        ([, v]) => key.replace(/^(annual|trailing|quarterly)/, "") === v,
+      )?.[0];
+    for (const point of item[key] || []) {
+      const date = point?.asOfDate,
+        value = point?.reportedValue?.raw;
+      if (
+        !/^\d{4}-\d\d-\d\d$/.test(date) ||
+        !Number.isFinite(value) ||
+        point.currencyCode !== "USD" ||
+        (field in flows && point.periodType !== (isAnnual ? "12M" : "TTM"))
+      )
+        continue;
+      const id = (isAnnual ? "A" : "T") + date;
+      if (!records.has(id)) records.set(id, { end: date, annual: isAnnual });
+      records.get(id)[field] = ["capex", "buybacks"].includes(field)
+        ? -value
+        : value;
+    }
+  }
+  for (const r of records.values())
+    if (r.sales == null && r.revenue != null) {
+      r.sales = r.revenue;
+      r.operatingRevenue = true;
+    }
+  for (const r of records.values())
+    if (r.assets > 0 && r.liabilities == null && Number.isFinite(r.equity)) {
+      r.liabilities = r.assets - r.equity;
+      r.estimatedLiabilities = true;
+    }
+  const rows = [...records.values()]
+    .filter(
+      (x) => x.assets > 0 && Number.isFinite(x.net) && Number.isFinite(x.sales),
+    )
+    .sort((a, b) => b.end.localeCompare(a.end));
+  const years = rows.filter((x) => x.annual);
+  if (!years.length) throw Error("Sin estados anuales USD");
+  return {
+    years,
+    latest: rows.find((x) => !x.annual && x.end > years[0].end) || years[0],
+  };
+}
+let next = 0,
+  blocked = 0;
+const active = new Map();
+export function series(s) {
+  if (!/^[A-Z0-9][A-Z0-9.-]{0,19}$/.test(s)) return Promise.resolve(null);
+  if (active.has(s)) return active.get(s);
+  const job = load(s).finally(() => active.delete(s));
+  active.set(s, job);
+  return job;
+}
+async function load(s) {
+  const file = ".pulso/yf3-" + s + ".json";
+  let old;
+  try {
+    old = JSON.parse(readFileSync(file));
+  } catch {}
+  if (old && Date.now() - old.at < 86400000) return old;
+  const fallback = old ? { ...old, stale: true } : null;
+  const start = Math.max(next, Date.now());
+  if (blocked > Date.now() || start > Date.now() + 15000) return fallback;
+  next = start + 1500;
+  await wait(start - Date.now());
+  if (blocked > Date.now()) return fallback;
+  try {
+    const url =
+      "https://query2.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/" +
+      s +
+      "?symbol=" +
+      s +
+      "&type=" +
+      types.join(",") +
+      "&period1=" +
+      Math.floor(Date.now() / 1000 - 7 * 365.25 * 86400) +
+      "&period2=" +
+      Math.ceil(Date.now() / 1000);
+    const r = await fetch(url, {
+      headers: { "User-Agent": "Mozilla/5.0" },
+      signal: AbortSignal.timeout(10000),
+    });
+    if ([429, 403].includes(r.status))
+      blocked =
+        Date.now() +
+        Math.max(300000, Number(r.headers.get("retry-after")) * 1000 || 0);
+    if (!r.ok) throw Error(String(r.status));
+    const result = { ...decode(await r.json(), s), at: Date.now() };
+    writeFileSync(file + ".tmp", JSON.stringify(result));
+    renameSync(file + ".tmp", file);
+    return result;
+  } catch (e) {
+    console.warn("Yahoo estados", s, e.message);
+    return fallback;
+  }
+}
+
+import { scoreYears } from "./quality.js";
+const ratio = (x, y) =>
+  Number.isFinite(x) && Number.isFinite(y) && y !== 0 ? x / y : null;
+const calc = (fields, fn) =>
+  fields.every(Number.isFinite) ? fn(...fields) : null;
+function year(r) {
+  const {
+    assets,
+    net,
+    end,
+    sales,
+    debt,
+    equity,
+    current,
+    due,
+    cashBalance,
+    longDebt,
+    ppe,
+    da,
+  } = r;
+  const capital = calc([debt, equity], (d, e) => d + e);
+  const rate = ratio(r.tax, r.pretax);
+  return {
+    end,
+    assets,
+    net,
+    sales,
+    debt,
+    capital,
+    liab: r.liabilities,
+    op: r.ebit ?? r.operating,
+    operating: r.cash,
+    cash: cashBalance,
+    retained: r.retained,
+    working: calc([current, due], (a, b) => a - b),
+    shares: r.shares,
+    eps: r.eps,
+    buybacks: r.buybacks,
+    roic: calc([r.operating, rate, capital, cashBalance], (op, t, c, b) =>
+      t >= 0 && t <= 1 && c > b ? (op * (1 - t)) / (c - b) : null,
+    ),
+    margin: ratio(r.gross, sales),
+    liquidity: ratio(current, due),
+    turn: ratio(sales, assets),
+    lev: ratio(longDebt, assets),
+    receivables: ratio(r.receivables, sales),
+    aq: calc([assets, current, ppe], (a, c, p) => (a - c - p) / a),
+    dep: calc([da, ppe], (d, p) => ratio(d, d + p)),
+    sga: ratio(r.sga, sales),
+    debtShare: calc([due, longDebt], (d, l) => (d + l) / assets),
+    accruals: calc([net, r.cash], (n, c) => (n - c) / assets),
+  };
+}
+export function yahooReport(s, data) {
+  const { latest, years, at, stale } = data;
+  const snapshot = (r) => ({
+    end: r.end,
+    form: r.annual ? "Anual" : "TTM",
+    url: "https://finance.yahoo.com/quote/" + s + "/financials/",
+    values: r,
+    provenance: {
+      ...flows,
+      ...balances,
+      liabilities: r.estimatedLiabilities
+        ? "TotalAssets − StockholdersEquity"
+        : "TotalLiabilitiesNetMinorityInterest",
+      sales: r.operatingRevenue ? "OperatingRevenue" : "TotalRevenue",
+    },
+  });
+  return {
+    source: "Yahoo Finance",
+    at,
+    stale,
+    company: s,
+    annual: snapshot(years[0]),
+    ttm: snapshot(latest),
+    shares: latest.shares ?? years[0].shares,
+    shareDate: latest.shares ? latest.end : years[0].end,
+    history: scoreYears(years.map(year)),
+  };
+}

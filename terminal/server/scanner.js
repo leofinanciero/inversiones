@@ -29,13 +29,33 @@ export function compactReport(r) {
   const { shares, cap, roe, grossMargin, free, net, operating } = ttm.values;
   return {
     picks,
+    source: r.source,
+    at: r.at,
     stale,
     quoteStale,
     annual: { url: annual.url, end: annual.end },
     ttm: {
       url: ttm.url,
       end: ttm.end,
-      values: { shares, cap, roe, grossMargin, free, net, operating },
+      values: {
+        shares,
+        cap,
+        roe,
+        grossMargin,
+        free,
+        net,
+        operating,
+        ...Object.fromEntries(
+          [
+            "sales",
+            "equity",
+            "ebit",
+            "debt",
+            "cashBalance",
+            "operatingRevenue",
+          ].map((k) => [k, ttm.values[k]]),
+        ),
+      },
     },
   };
 }
@@ -97,7 +117,13 @@ export function scanner(rows, get, loadFull, loadReport) {
             try {
               const q = fromSpark(item.response[0]);
               const old = cache[names.get(s)] || {};
-              update(s, { quote: { ...old.quote, ...q }, failed: false });
+              update(s, {
+                quote: {
+                  ...(old.quote?.marketTime === q.marketTime ? old.quote : {}),
+                  ...q,
+                },
+                failed: false,
+              });
               received.add(s);
             } catch {}
           }
@@ -128,6 +154,47 @@ export function scanner(rows, get, loadFull, loadReport) {
       await sleep(Math.max(5000, 180000 - (Date.now() - start)));
     }
   }
+  async function fundamentals() {
+    while (true) {
+      const ordered = [...symbols].sort(
+        (a, b) =>
+          (cache[names.get(a)]?.reportAttempt || 0) -
+          (cache[names.get(b)]?.reportAttempt || 0),
+      );
+      const work = async () => {
+        while (ordered.length) {
+          const s = ordered.shift(),
+            prev = cache[names.get(s)] || {};
+          if (
+            Date.now() - (prev.reportAttempt || 0) <
+            (prev.report?.ttm && !prev.report.stale ? 86400000 : 3600000)
+          )
+            continue;
+          try {
+            const report =
+              compactReport(await loadReport(s)) || (await partial(s));
+            const preserve =
+              prev.report?.ttm &&
+              (!report?.ttm || prev.report.ttm.end > report.ttm.end);
+            update(s, {
+              reportAttempt: Date.now(),
+              reportFailed: !report || !!preserve,
+              ...(preserve
+                ? { report: { ...prev.report, stale: true } }
+                : report
+                  ? { report, reportAt: report.at || Date.now() }
+                  : {}),
+            });
+          } catch {
+            update(s, { reportAttempt: Date.now(), reportFailed: true });
+          }
+          await sleep(2500);
+        }
+      };
+      await Promise.all([work(), work(), work()]);
+      await sleep(60000);
+    }
+  }
   async function enrich() {
     while (true) {
       const ordered = [...symbols].sort(
@@ -149,24 +216,8 @@ export function scanner(rows, get, loadFull, loadReport) {
               failed: false,
             });
         } catch {}
-        try {
-          if (Date.now() - (prev.reportAttempt || 0) > 86400000) {
-            const report =
-              compactReport(await loadReport(s)) || (await partial(s));
-            update(s, {
-              reportAttempt: Date.now(),
-              ...(report
-                ? {
-                    report,
-                    reportAt: report.at || Date.now(),
-                    reportFailed: false,
-                  }
-                : { reportFailed: true }),
-            });
-          }
-        } catch {}
         update(s, { attempt: Date.now() });
-        await sleep(2400);
+        await sleep(1500);
       }
       await sleep(30000);
     }
@@ -176,6 +227,7 @@ export function scanner(rows, get, loadFull, loadReport) {
       setInterval(save, 15000).unref();
       void batches();
       void enrich();
+      void fundamentals();
     },
     snapshot() {
       const entries = Object.values(cache);
@@ -195,8 +247,17 @@ export function scanner(rows, get, loadFull, loadReport) {
         partial: entries.filter(
           (x) => x.report?.partial && x.reportAt > Date.now() - 86400000,
         ).length,
+        yahoo: entries.filter(
+          (x) =>
+            x.report?.source === "Yahoo Finance" &&
+            !x.report.stale &&
+            x.reportAt > Date.now() - 86400000,
+        ).length,
         financial: entries.filter(
-          (x) => x.report?.ttm && x.reportAt > Date.now() - 86400000,
+          (x) =>
+            x.report?.ttm &&
+            !x.report.stale &&
+            x.reportAt > Date.now() - 86400000,
         ).length,
         attempted: entries.filter(
           (x) => x.reportAttempt > Date.now() - 86400000,

@@ -17,7 +17,7 @@ export function technical(snapshot) {
           : "Mixta"
       : null;
   let event = rows.findLast((r) => r.signal);
-  if (snapshot.closeOnly) {
+  {
     const cross = rows.findLast(
       (r, i) =>
         i > 0 &&
@@ -60,11 +60,18 @@ export function mergePick(base, quote = {}, report) {
     ...q,
     ...quote,
     F: divide(cap, 1e9),
-    I: t.roe ?? q.I,
+    I: num(t.equity) && t.equity <= 0 ? null : (t.roe ?? q.I),
     J: t.grossMargin ?? q.J,
-    M: divide(t.free, t.net),
-    V: divide(cap, t.net) ?? q.V,
-    X: divide(q.enterprise, t.operating),
+    M: t.net > 0 ? divide(t.free, t.net) : null,
+    V: num(t.net) ? (t.net > 0 ? (divide(cap, t.net) ?? q.V) : null) : q.V,
+    X: divide(
+      q.enterprise ??
+        ([cap, t.debt, t.cashBalance].every(num)
+          ? cap + t.debt - t.cashBalance
+          : null),
+      t.ebit ?? t.operating,
+    ),
+    ps: t.sales > 0 ? divide(cap, t.sales) : null,
     Y: divide(t.free, cap),
   };
   const a = { ...base },
@@ -81,30 +88,44 @@ export function mergePick(base, quote = {}, report) {
     a.upside = a.target / quote.E - 1;
     fresh.add("upside");
   }
-  const price = [
-    num(a.X) && a.X > 0 && a.X <= 10,
-    num(a.AB) && a.AB >= 0.2,
-    num(a.Y) && a.Y >= 0.04,
-    ["Undervalued", "Bargain"].includes(a.AA),
+  const test = (inputs, fn) => (inputs.every(num) ? fn(...inputs) : null);
+  const quality = [
+    test([a.G], (v) => v >= 0.2),
+    test([a.I, a.O], (r, d) => r >= 0.15 && d >= 0 && d <= 0.6),
+    test([a.M], (v) => v >= 1),
   ];
-  const against = [
-    num(a.X) && (a.X >= 20 || a.X < 0),
-    a.AB <= -0.2,
-    num(a.Y) && a.Y <= 0.02,
-    a.AA === "Overvalued",
-  ].filter(Boolean).length;
-  const lens = (yes) => (yes ? "Sí" : "No");
-  if (num(a.G) && num(a.H)) a.Q = lens(a.G >= 0.2 && a.H >= 0.2);
-  if (num(a.I) && num(a.O)) a.R = lens(a.I >= 0.15 && a.O <= 0.6);
-  const count = (arr) => arr.filter(Boolean).length;
-  const available = [a.Q, a.R, a.S, a.X, a.AB, a.Y, a.AA, a.AE, a.AF, a.AG].map(
-    (x) => x != null && x !== "N/D",
-  );
-  const coverage = count(available);
-  if (base.B != null || (base.A === "Personalizado" && coverage > 0)) {
-    a.U = count([a.Q === "Sí", a.R === "Sí", a.S === "Sí"]);
+  const price = [
+    test([a.X], (x) => x > 0 && x <= 10),
+    test([a.V], (x) => x > 0 && x <= 15),
+    test([a.Y], (x) => x >= 0.04),
+    test([a.ps], (x) => x > 0 && x <= 2),
+  ];
+  const health = [
+    test([a.AE], (x) => x >= 7),
+    test([a.AF], (x) => x >= 3),
+    test([a.AG], (x) => x <= -1.78),
+  ];
+  const count = (arr) => arr.filter((x) => x === true).length;
+  const complete = (arr) => arr.every((x) => x !== null);
+  const all = [...quality, ...price, ...health];
+  const n = all.filter((v) => v !== null).length;
+  for (const [i, k] of ["Q", "R", "S"].entries())
+    if (quality[i] !== null) {
+      a[k] = quality[i] ? "Sí" : "No";
+      fresh.add(k);
+    }
+  if (complete(quality)) {
+    a.U = count(quality);
     a.T = ["DÉBIL", "DÉBIL", "BUENA", "EXCELENTE"][a.U];
+  }
+  if (complete(price)) {
     a.AD = count(price);
+    const against = count([
+      a.X >= 20 || a.X <= 0,
+      a.V >= 30,
+      a.Y <= 0.02,
+      a.ps >= 5,
+    ]);
     a.AC =
       a.AD < against
         ? "CARA"
@@ -115,33 +136,33 @@ export function mergePick(base, quote = {}, report) {
             : a.AD === 2
               ? "BARATA"
               : "MIXTA";
-    a.AJ = count([a.AE >= 7, a.AF >= 3, a.AG <= -1.78]);
+  }
+  if (complete(health)) {
+    a.AJ = count(health);
     a.AI =
       a.AF < 1.81 ? "DÉBIL" : ["DÉBIL", "DÉBIL", "MIXTA", "EXCELENTE"][a.AJ];
-    a.estimate = a.U + a.AD + a.AJ;
-    if (base.A === "Personalizado") {
-      a.partial = coverage;
-      if (!available.slice(0, 3).every(Boolean)) {
-        delete a.T;
-        delete a.U;
-      }
-      if (!available.slice(3, 7).every(Boolean)) {
-        delete a.AC;
-        delete a.AD;
-      }
-      if (!available.slice(7).every(Boolean)) {
-        delete a.AI;
-        delete a.AJ;
-      }
-    }
   }
+  if (n) {
+    a.estimate = count(all);
+    if (n < 10) a.partial = n;
+  }
+  a.A =
+    n !== 10
+      ? "Incompleto"
+      : a.estimate >= 8
+        ? "Deep Dive"
+        : a.estimate >= 6
+          ? "Watchlist"
+          : a.estimate >= 4
+            ? "Neutral"
+            : "Descartada";
   const alarms = [];
   if (num(a.AF) && a.AF < 1.81) alarms.push("Altman en riesgo");
   if (num(a.AG) && a.AG > -1.78) alarms.push("Revisar Beneish");
   if (num(a.G) && num(a.H) && a.G < a.H) alarms.push("ROIC bajo su media");
-  if (a.AE <= 3) alarms.push("Piotroski bajo");
+  if (num(a.AE) && a.AE <= 3) alarms.push("Piotroski bajo");
   if (a.rsi >= 70) alarms.push("Sobrecompra");
-  if (a.rsi <= 30) alarms.push("Sobreventa");
+  if (num(a.rsi) && a.rsi <= 30) alarms.push("Sobreventa");
   if (a.O > 0.6) alarms.push("Deuda elevada");
   a.alert = alarms.join(" · ") || "—";
   return { ...a, fresh, report };

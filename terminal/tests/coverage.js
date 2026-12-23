@@ -1,0 +1,129 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { decode, yahooReport } from "../server/series.js";
+import { technical, mergePick } from "../src/screen.js";
+import { qualityAt, scoreYears } from "../server/quality.js";
+import { compactReport } from "../server/scanner.js";
+import { matches } from "../src/pickFilters.js";
+const item = (name, raw, asOfDate = "2025-12-31", currencyCode = "USD") => ({
+  meta: { symbol: ["ABC"], type: [name] },
+  [name]: [
+    {
+      reportedValue: { raw },
+      asOfDate,
+      currencyCode,
+      periodType: name.startsWith("trailing") ? "TTM" : "12M",
+    },
+  ],
+});
+test("Yahoo: moneda, ticker, capex y cierre coincidente de flujos y balance", () => {
+  const result = [
+    item("annualOperatingRevenue", 100),
+    item("annualTotalAssets", 80),
+    item("annualNetIncome", 10),
+    item("annualCapitalExpenditure", -3),
+    item("annualTotalDebt", 30, undefined, "EUR"),
+    item("trailingNetIncome", 13, "2026-03-31"),
+    item("trailingTotalRevenue", 110, "2026-03-31"),
+  ];
+  const read = () => decode({ timeseries: { result } }, "ABC");
+  assert.throws(() => decode({ timeseries: { result } }, "XYZ"));
+  assert.equal(read().latest.sales, 100);
+  assert.equal(read().latest.debt, undefined);
+  assert.equal(read().latest.capex, 3);
+  result.push(item("quarterlyTotalAssets", 90, "2026-03-31"));
+  assert.equal(yahooReport("ABC", read()).ttm.values.net, 13);
+});
+test("Los diez criterios y las tres categorías coinciden para radar y detalle", () => {
+  const r = {
+    ttm: {
+      values: {
+        shares: 10,
+        roe: 0.15,
+        net: 10,
+        free: 10,
+        operating: 10,
+        sales: 50,
+      },
+    },
+    annual: {},
+    picks: { G: 0.2, O: 0.6, AE: 7, AF: 3, AG: -1.78, enterprise: 100 },
+  };
+  for (const report of [r, compactReport(r)]) {
+    const x = mergePick({ D: "ABC" }, { E: 10 }, report);
+    assert.deepEqual(
+      [x.U, x.AD, x.AJ, x.estimate, x.A],
+      [3, 4, 3, 10, "Deep Dive"],
+    );
+    assert.deepEqual([x.M, x.V, x.X, x.Y, x.ps], [1, 10, 10, 0.1, 2]);
+    assert.ok(matches(x, { min: 10 }));
+  }
+  delete r.picks.AG;
+  const y = mergePick({ D: "ABC" }, { E: 10 }, r);
+  assert.equal(y.partial, 9);
+  assert.equal(y.AI, undefined);
+  assert.ok(!matches(y, { min: 1 }));
+  r.ttm.values.net = -1;
+  r.ttm.values.free = -5;
+  const z = mergePick({ D: "ABC" }, { E: 10 }, r);
+  assert.equal(z.M, undefined);
+  assert.equal(z.V, undefined);
+  assert.equal(mergePick({ D: "XYZ" }).estimate, undefined);
+});
+test("Técnicos sobre una rampa de 250 cierres y volumen uniforme", () => {
+  const bars = Array.from({ length: 250 }, (_, i) => ({
+    time: 1600000000 + i * 86400,
+    close: i + 1,
+    high: i + 2,
+    low: i,
+    volume: 30,
+  }));
+  const x = technical({ bars });
+  assert.deepEqual(
+    [x.fast, x.slow, x.ema50, x.ema200, x.atr, x.vol, x.rsi],
+    [246, 240, 225.5, 150.5, 2, 1, 100],
+  );
+  assert.ok(Math.abs(x.hist) < 1e-8);
+  assert.ok(Math.abs(x.stoch - 1400 / 15) < 1e-8);
+  assert.equal(technical({ bars: bars.slice(0, 10) }).trend, null);
+});
+test("Piotroski, Altman, Beneish, ROIC medio y crecimiento de cinco años", () => {
+  const years = Array.from({ length: 6 }, (_, i) => ({
+    end: 2025 - i + "-12-31",
+    net: i ? 5 : 10,
+    assets: 100,
+    sales: 100,
+    operating: 12,
+    lev: i ? 0.3 : 0.2,
+    liquidity: i ? 1 : 2,
+    shares: 10,
+    margin: i ? 0.3 : 0.4,
+    turn: i ? 0.8 : 1,
+    working: 10,
+    retained: 20,
+    op: 10,
+    liab: 50,
+    receivables: 1,
+    aq: 1,
+    dep: 1,
+    sga: 1,
+    accruals: 0,
+    debtShare: 1,
+    roic: 0.2,
+    eps: 1,
+    buybacks: 5,
+  }));
+  const q = qualityAt(scoreYears(years), 100);
+  assert.equal(q.AE, 9);
+  assert.equal(q.N, 0.05);
+  assert.equal(q.K, 0);
+  assert.equal(q.L, 0);
+  assert.equal(q.H, 0.2);
+  assert.ok(Math.abs(q.AF - 2.93) < 1e-9);
+  assert.ok(
+    Math.abs(
+      q.AG -
+        (-4.84 + 0.92 + 0.528 * 0.75 + 0.404 + 0.892 + 0.115 - 0.172 - 0.327),
+    ) < 1e-8,
+  );
+});

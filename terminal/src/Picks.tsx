@@ -47,8 +47,8 @@ const optionLabel = {
 const groups = {
   Resumen: "E change trend rsi T AC AI estimate alert",
   Calidad: "G H I J K L M N O P Q R S T U",
-  Precio: "E F V W X Y Z AB AA target upside AC AD",
-  Salud: "AE AF AG AH AI AJ alert",
+  Precio: "E F V W X Y ps target upside AC AD",
+  Salud: "AE AF AG AI AJ alert",
   Técnicos:
     "E change trend signal signalDate rsi hist fast slow ema50 ema200 stoch vol atr",
 };
@@ -67,9 +67,10 @@ const labels = {
   N: "Recompras",
   O: "Deuda / capital",
   P: "Beta 5a",
-  Q: "Greenblatt",
-  R: "MSCI",
-  S: "AQR",
+  Q: "ROIC ≥20%",
+  R: "ROE y deuda",
+  S: "FCF ≥ utilidad",
+  ps: "P/Ventas",
   T: "Calidad",
   U: "Sobre 3",
   V: "P/E",
@@ -132,7 +133,7 @@ const batches = [
   "Watchlist",
   "Neutral",
   "Descartada",
-  "Fondo/ETF",
+  "Incompleto",
 ];
 const pageSize = 10;
 export default function Picks({
@@ -190,7 +191,7 @@ export default function Picks({
       } catch {
         if (active) setSyncError(true);
       }
-      if (active) timer = setTimeout(sync, 20000);
+      if (active) timer = setTimeout(sync, 30000);
     }
     sync();
     return () => {
@@ -263,7 +264,15 @@ export default function Picks({
         const bg = radar.cache?.[a.D],
           local = cache[a.D];
         const current = local?.quote?.checked >= (bg?.quote?.checked || 0);
-        const q = current ? local.quote : bg?.quote;
+        const q = current
+          ? local.quote
+          : bg?.quote
+            ? { ...bg.quote }
+            : undefined;
+        if (q && local?.quote && local.quote.marketTime === q.marketTime)
+          for (const key of ["stoch", "atr", "vol"])
+            if (!Number.isFinite(q[key]) && Number.isFinite(local.quote[key]))
+              q[key] = local.quote[key];
         const report =
           local?.report?.ttm && local.at >= (bg?.reportAt || 0)
             ? local.report
@@ -274,7 +283,7 @@ export default function Picks({
           q.marketTime < Date.now() / 1000 - 4 * 86400 ||
           Date.now() - q.checked > 900000 ||
           (!current && bg?.failed);
-        const merged = mergePick(a, q, report);
+        const merged = mergePick(a, unavailable ? {} : q, report);
         if (unavailable) {
           for (const k of [
             "trend",
@@ -292,6 +301,8 @@ export default function Picks({
             "change",
           ])
             delete merged[k];
+          delete merged.estimate;
+          merged.A = "Incompleto";
           merged.alert = suspended[a.D]
             ? "Suspendida por fusión"
             : q?.marketTime
@@ -396,7 +407,7 @@ export default function Picks({
       clearTimeout(reportTimer);
     };
   }, [ids, auto, original]);
-  const latest = Math.max(...data.map((a) => a.checked || 0));
+  const latest = Math.max(0, ...data.map((a) => a.checked || 0));
   function filter(bucket) {
     B(bucket);
     P(0);
@@ -476,22 +487,20 @@ export default function Picks({
             GAAP compatible.
           </p>
           <p>
-            El estimado combina hasta 3 señales de calidad, 4 de precio y 3 de
-            salud con los datos disponibles, incluidos históricos. AQR, valor
-            justo, etiqueta de analistas y salud global permanecen como
-            referencia. El objetivo medio de Yahoo se muestra por separado. Para
-            activos agregados, la fracción muestra aciertos sobre criterios
-            disponibles. No es comparable con el puntaje de diez criterios.
-            Greenblatt usa ROIC actual y medio ≥20 %, MSCI usa ROE ≥15 % y deuda
-            ≤60 %.
+            Puntaje público de 10 criterios, un punto por cada acierto. Calidad:
+            ROIC anual ≥20 %, ROE ≥15 % con deuda/capital entre 0 y 60 %, y FCF
+            al menos igual a la utilidad positiva. Precio: EV/EBIT positivo ≤10,
+            P/E positivo ≤15, FCF yield ≥4 % y precio/ventas positivo ≤2. EV
+            puede estimarse con capitalización más deuda menos efectivo. Se usa
+            utilidad operativa si falta EBIT.
           </p>
           <p>
-            Precio favorable si 0 &lt; EV/EBIT ≤10, descuento sobre el precio
-            ≥20 %, FCF yield ≥4 % o consenso Bargain / Undervalued. Salud
-            favorable si Piotroski ≥7, Altman ≥3 o Beneish ≤−1.78. Altman
-            &lt;1.81 implica salud débil. Son aproximaciones públicas. Los
-            modelos pueden no aplicar a financieras, servicios regulados y
-            fondos.
+            Salud: Piotroski ≥7, Altman ≥3 y Beneish ≤−1.78. Altman por debajo
+            de 1.81 implica salud débil. Modelos aproximados de aplicación
+            limitada a bancos y fondos. Cada bloque requiere todos sus datos.
+            Las fracciones incompletas se excluyen del mínimo. Deep Dive 8–10,
+            Watchlist 6–7, Neutral 4–5 y Descartada 0–3. Estos criterios
+            públicos no reproducen los puntajes propietarios del Excel.
           </p>
           <p>
             Velas diarias de Yahoo Finance. La tendencia es alcista si EMA 9
@@ -529,7 +538,8 @@ export default function Picks({
             Velas completas <b>{radar.full ?? "—"}</b>
           </span>
           <span>
-            EDGAR <b>{radar.financial ?? "—"}</b> · Yahoo parcial{" "}
+            Yahoo <b>{radar.yahoo ?? 0}</b> · Estados vigentes{" "}
+            <b>{radar.financial ?? "—"}</b> · Yahoo parcial{" "}
             <b>{radar.partial ?? "—"}</b> · Revisados{" "}
             <b>{radar.attempted ?? 0}</b>
           </span>
@@ -547,7 +557,7 @@ export default function Picks({
             <small>{b}</small>
             <strong>
               {(i
-                ? universe.filter((x) => x.A.includes(b)).length
+                ? merged.filter((x) => x.A.includes(b)).length
                 : universe.length
               ).toLocaleString("es-MX")}
             </strong>
@@ -862,6 +872,7 @@ function PickRow({
         {keys.map((k) => {
           const old =
             !original &&
+            a.B != null &&
             !a.fresh?.has(k) &&
             a[k] != null &&
             !hybrid.includes(k);
@@ -878,7 +889,7 @@ function PickRow({
                   old
                     ? "Excel del 17 dic 2026"
                     : mixed
-                      ? "Cálculo estimado. Puede combinar datos del Excel y públicos."
+                      ? "Cálculo con criterios públicos."
                       : labels[k]
                 }
                 className={
@@ -951,7 +962,7 @@ function PickRow({
                   {report?.ttm ? (
                     <>
                       <a href={report.ttm.url} target="_blank" rel="noreferrer">
-                        EDGAR · {report.ttm.end} ↗
+                        {report.source || "EDGAR"} · {report.ttm.end} ↗
                       </a>
                       <a
                         href={report.annual.url}

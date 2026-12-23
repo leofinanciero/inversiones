@@ -1,4 +1,4 @@
-import {request,pages,sample} from "./pages.js"
+import { request, pages, sample } from "./pages.js";
 import { rankings, lower } from "./view.js";
 import { useState, useEffect } from "react";
 import { ExternalLink, ChevronDown, ChartNoAxesCombined } from "lucide-react";
@@ -120,7 +120,7 @@ export default function Monitor({
         {details && (
           <small>
             {formulas[k] ||
-              r.provenance[k] ||
+              r.provenance?.[k] ||
               (k === "shares" && data.sharesFromSEC
                 ? "SEC · EntityCommonStockSharesOutstanding"
                 : k === "shares" || k === "cap"
@@ -183,7 +183,9 @@ export default function Monitor({
         <>
           <div className="monmeta">
             <span>
-              Cierre <b>{r.end}</b> · Publicado {r.filed}
+              Cierre <b>{r.end}</b> · {data.source || "EDGAR"}{" "}
+              {r.filed && " · Publicado " + r.filed}{" "}
+              {v.operatingRevenue && " · Ingresos operativos"}
             </span>
             <span>
               {millions ? "Millones de USD y de acciones" : "USD y acciones"} ·
@@ -287,7 +289,7 @@ export default function Monitor({
               ...(!annual && r.end !== data.annual.end ? [r] : []),
             ].map((x) => (
               <a key={x.url} href={x.url} target="_blank" rel="noreferrer">
-                EDGAR · {x.form} · {x.end}
+                {data.source || "EDGAR"} · {x.form} · {x.end}
                 <ExternalLink size={13} />
               </a>
             ))}
@@ -297,7 +299,7 @@ export default function Monitor({
             </a>
           </div>
           <small>
-            {!annual && r.end !== data.annual.end
+            {!data.source && !annual && r.end !== data.annual.end
               ? "Flujos de 12 meses = último ejercicio + acumulado actual − acumulado comparable anterior. "
               : ""}
             El balance usa saldos al cierre. La valuación usa los datos de

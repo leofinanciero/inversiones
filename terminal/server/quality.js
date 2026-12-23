@@ -127,11 +127,22 @@ export function qualityHistory(facts, annual, flows) {
       accruals: div(subtract(net, operating), assets),
     };
   });
+  return scoreYears(series);
+}
+export function scoreYears(series) {
   const [a, b, c] = series;
   if (!a) return {};
   const result = { G: a.roic, O: div(a.debt, a.capital), base: a };
   if (
-    series.length === 6 &&
+    series.length >= 6 &&
+    series
+      .slice(1, 6)
+      .every(
+        (y, i) =>
+          Math.abs(
+            (Date.parse(series[i].end) - Date.parse(y.end)) / 86400000 - 365,
+          ) < 15,
+      ) &&
     Math.abs(
       (Date.parse(a.end) - Date.parse(series[5].end)) / 86400000 - 1826,
     ) < 20
@@ -160,7 +171,11 @@ export function qualityHistory(facts, annual, flows) {
   )
     return result;
   const roa = div(a.net, b.assets),
-    prev = div(b.net, c?.assets);
+    prev =
+      c &&
+      Math.abs((Date.parse(b.end) - Date.parse(c.end)) / 86400000 - 365) < 15
+        ? div(b.net, c.assets)
+        : null;
   result.AE = calc(
     [
       roa,

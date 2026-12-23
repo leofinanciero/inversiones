@@ -53,6 +53,13 @@ export function orderRows(list, sort) {
   const key = sort.replace(/^-/, "");
   const sign = sort.startsWith("-") ? -1 : 1;
   return [...list].sort((a, b) => {
+    if (
+      key === "estimate" &&
+      !!a.partial !== !!b.partial &&
+      a.estimate != null &&
+      b.estimate != null
+    )
+      return a.partial ? 1 : -1;
     const x = a[key],
       y = b[key];
     if (x == null || y == null) return Number(x == null) - Number(y == null);
