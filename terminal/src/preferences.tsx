@@ -1,6 +1,6 @@
 import { useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { Sun, Moon, Languages, Type, Minus, Plus, X } from "lucide-react";
+import { Sun, Moon, Monitor, Languages, Type, Minus, Plus, X } from "lucide-react";
 import en from "./en.json";
 
 const fonts = {
@@ -10,15 +10,18 @@ const fonts = {
   Verdana: "Verdana, sans-serif",
   Monospace: "ui-monospace, monospace",
 };
-const defaults = { english: false, light: false, font: "System", size: 14 };
+const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
+const defaults = { english: false, theme: "auto", light: !systemTheme.matches, font: "System", size: 14 };
 const key = "pulso-display";
 let current = { ...defaults };
 const listeners = new Set<() => void>();
 function update(patch: Partial<typeof defaults>) {
   const next = { ...current, ...patch };
+  const theme = ["light", "dark"].includes(next.theme) ? next.theme : "auto";
   current = {
     english: next.english === true,
-    light: next.light === true,
+    theme,
+    light: theme === "auto" ? !systemTheme.matches : theme === "light",
     font: Object.hasOwn(fonts, next.font) ? next.font : "System",
     size: Number.isInteger(next.size)
       ? Math.max(12, Math.min(18, next.size))
@@ -40,6 +43,9 @@ try {
 } catch {
   update({});
 }
+systemTheme.addEventListener("change", () => {
+  if (current.theme === "auto") update({});
+});
 function subscribe(fn: () => void) {
   listeners.add(fn);
   return () => {
@@ -59,24 +65,25 @@ export function tr(value: any): any {
 export function DisplayControls() {
   const { english, light, size, font } = usePreferences();
   const panel = useRef<HTMLDialogElement>(null);
-  const theme = english
-    ? light
-      ? "Dark mode"
-      : "Light mode"
-    : light
-      ? "Modo oscuro"
-      : "Modo claro";
+  const theme = english ? "Theme" : "Tema";
+  const modes = {
+    auto: english ? "Device settings" : "Según el dispositivo",
+    light: english ? "Light mode" : "Modo claro",
+    dark: english ? "Dark mode" : "Modo oscuro",
+  };
   const language = english ? "Español" : "English";
   const type = english ? "Font and size" : "Tipo y tamaño de letra";
   return (
     <div className="display-controls">
-      <button
-        title={theme}
-        aria-label={theme}
-        onClick={() => update({ light: !light })}
-      >
-        {light ? <Moon /> : <Sun />}
-      </button>
+      <label className="theme-picker" title={theme + " · " + modes[current.theme]}>
+        {current.theme === "auto" ? <Monitor /> : light ? <Sun /> : <Moon />}
+        <select aria-label={theme} value={current.theme}
+          onChange={(event) => update({ theme: event.target.value })}>
+          {Object.entries(modes).map(([value, label]) => (
+            <option key={value} value={value}>{label}</option>
+          ))}
+        </select>
+      </label>
       <button
         title={language}
         aria-label={language}

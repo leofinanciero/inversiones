@@ -1,5 +1,5 @@
 import { tr, locale, DisplayControls, usePreferences } from "./preferences";
-import { request, pages, sample, stream, hosted } from "./pages.js";
+import { request, pages, sample, stream } from "./pages.js";
 import { memo, useState as state, useEffect, useMemo, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -640,64 +640,14 @@ function App() {
           )}
         </div>
       )}
-      {hosted && !pages && (
-        <div
-          style={{
-            textAlign: "center",
-            padding: 8,
-            background: "light-dark(#f0f5fa, #152336)",
-          }}
-        >
-          <a href="../" style={{ color: "light-dark(#007358, #45e1b4)" }}>
-            {tr("← Inicio")}
-          </a>{" "}
-          ·{" "}
-          {tr(
-            offline
-              ? "Reconectando…"
-              : data.error
-                ? "Proveedor sin datos"
-                : !data.at
-                  ? "Iniciando servidor, puede tardar un minuto…"
-                  : "Datos de mercado con posible retraso · Operaciones simuladas",
-          )}
-        </div>
-      )}
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "center",
-          background: "light-dark(#fff, #101b2a)",
-          borderBottom: "1px solid light-dark(#ced8e6, #26374b)",
-        }}
-      >
-        <a
-          href="https://x.com/leofinanciero"
-          target="_blank"
-          rel="noopener noreferrer"
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 8,
-            padding: "9px 12px",
-            color: "light-dark(#142033, #e7eef7)",
-            fontWeight: 600,
-            fontSize: ".93rem",
-          }}
-        >
-          <span aria-hidden="true" style={{ fontSize: "1.29rem" }}>
-            𝕏
-          </span>{" "}
-          @leofinanciero{" "}
-          <span style={{ color: "light-dark(#007358, #45e1b4)" }}>
-            {tr("Conectar en X ↗")}
-          </span>
-        </a>
-      </div>
       <header>
         <div className="brand">
           <Activity size={30} strokeWidth={3} />
           Pulso
+          <a href="https://x.com/leofinanciero" target="_blank"
+            rel="noopener noreferrer" title={tr("Conectar en X ↗")}>
+            <span aria-hidden="true">𝕏</span> @leofinanciero
+          </a>
         </div>
         {[
           [ChartCandlestick, "Terminal"],

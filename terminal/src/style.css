@@ -1638,3 +1638,41 @@ header .search {
 .companyBio a {
   color: var(--mint);
 }
+header .brand a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: .88rem;
+  font-weight: 550;
+  letter-spacing: normal;
+  padding-left: 10px;
+  border-left: 1px solid var(--edge);
+  color: var(--mint);
+}
+header .brand a:hover { text-decoration: underline; }
+.theme-picker {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  min-height: 36px;
+  border-right: 1px solid var(--edge);
+  color: light-dark(#203247, #dce7f8);
+}
+.theme-picker svg { width: 18px; }
+.theme-picker select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.theme-picker:hover, .theme-picker:focus-within {
+  color: var(--mint);
+  background: light-dark(#eaf1f7,#233043);
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+@media (max-width: 760px) {
+  header .brand { flex-basis: 100%; justify-content: center; }
+}
