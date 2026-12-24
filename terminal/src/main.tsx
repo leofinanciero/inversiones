@@ -648,6 +648,13 @@ function App() {
             rel="noopener noreferrer" title={tr("Conectar en X ↗")}>
             <span aria-hidden="true">𝕏</span> @leofinanciero
           </a>
+          <a
+            href="https://flipnews.vercel.app"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            FlipNews
+          </a>
         </div>
         {[
           [ChartCandlestick, "Terminal"],
