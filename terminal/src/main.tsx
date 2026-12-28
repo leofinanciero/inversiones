@@ -1,6 +1,6 @@
 import { tr, locale, DisplayControls, usePreferences } from "./preferences";
 import { request, pages, sample, stream } from "./pages.js";
-import { memo, useState as state, useEffect, useMemo, useRef } from "react";
+import { useState as state, useEffect, useMemo, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Activity,
@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { ticker } from "./ticker.js";
 import Picks from "./Picks";
+import { MarketTicker } from "./MarketTicker";
 import Monitor from "./Monitor";
 import Chart, { colors, indicatorColor } from "./Chart";
 import { defaults, analyze, plan, stats, backtest } from "./quant.js";
@@ -81,92 +82,17 @@ function persist(k, init) {
   useEffect(() => localStorage.setItem(k, JSON.stringify(v)), [v, k]);
   return [v, set];
 }
-const Strip = memo(
-  function Strip({ select, s }: { select: (a: string) => void; s: string }) {
-    usePreferences();
-    const [quotes, Q] = state<any>({});
-    useEffect(() => {
-      let stop = false;
-      function update() {
-        Object.keys(names)
-          .slice(0, 7)
-          .concat("EURUSD=X")
-          .forEach(async (key) => {
-            const data = await get(key);
-            if (!stop && data.bars) Q((old) => ({ ...old, [key]: data }));
-          });
-      }
-      update();
-      const id = setInterval(update, 60000);
-      return () => {
-        stop = true;
-        clearInterval(id);
-      };
-    }, []);
-    return (
-      <div className="strip">
-        {Object.entries(quotes)
-          .sort(
-            ([a], [b]) =>
-              Object.keys(names).indexOf(a) - Object.keys(names).indexOf(b),
-          )
-          .map(([key, data]: any) => {
-            const c = data.bars.slice(-26).map((x) => x.close),
-              min = Math.min(...c),
-              v = c.at(-1),
-              diff = 100 * (v / c.at(-2) - 1);
-            return (
-              <button
-                key={key}
-                title={tr(
-                  data.demo
-                    ? "Histórico"
-                    : pages
-                      ? "Simulación"
-                      : "Yahoo · diario",
-                )}
-                onClick={() => select(key)}
-                className={key === s ? "chosen" : ""}
-              >
-                <span>
-                  <b>{tr(key.replace("-USD", "").replace("=X", ""))}</b>{" "}
-                  <small className={diff >= 0 ? "green" : "red"}>
-                    {diff >= 0 ? "+" : ""}
-                    {fmt(diff)}%
-                  </small>
-                  <strong>
-                    {fmt(v, key.includes("=") ? 5 : 2)}
-                    {data.demo ? " *" : ""}
-                  </strong>
-                  <small className="watchname">{names[key]}</small>
-                </span>
-                <svg viewBox="0 0 64 32" width="64" height="32">
-                  <polyline
-                    fill="none"
-                    stroke={
-                      diff >= 0
-                        ? "light-dark(#007358, #25d7a6)"
-                        : "light-dark(#bb1642, #ff687c)"
-                    }
-                    strokeWidth="1.6"
-                    points={c
-                      .map(
-                        (x, i) =>
-                          i * 2.5 +
-                          "," +
-                          (29 - (25 * (x - min)) / (Math.max(...c) - min || 1)),
-                      )
-                      .join(" ")}
-                  />
-                </svg>
-              </button>
-            );
-          })}
-      </div>
-    );
-  },
-  (a, b) => a.s === b.s,
-);
+function HeaderClock() {
+  usePreferences();
+  const [now, setNow] = state(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return <time dateTime={now.toISOString()}>{now.toLocaleString(locale(), {
+    day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
+  })}</time>;
+}
 function Summary({ daily, price, current, info, selectPeriod }) {
   const a = daily.bars || [],
     end = a.at(-1),
@@ -640,7 +566,7 @@ function App() {
           )}
         </div>
       )}
-      <header>
+      <header className="pulso-header">
         <div className="brand">
           <Activity size={30} strokeWidth={3} />
           Pulso
@@ -718,7 +644,7 @@ function App() {
             {tr(" Buscar activo")}
           </button>
         )}
-        <DisplayControls />
+        <div className="header-preferences"><HeaderClock /><DisplayControls /></div>
         <button
           title={tr("Alertas sonoras")}
           onClick={() => {
@@ -732,7 +658,7 @@ function App() {
         </button>
         <span className="avatar">P</span>
       </header>
-      {tab !== "PICKS" && <Strip select={select} s={s} />}
+      <MarketTicker />
       <main
         className={tab === "Monitor" || tab === "PICKS" ? "monitorOpen" : ""}
       >

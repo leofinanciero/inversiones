@@ -1676,3 +1676,116 @@ header .brand a:hover { text-decoration: underline; }
 @media (max-width: 760px) {
   header .brand { flex-basis: 100%; justify-content: center; }
 }
+
+.pulso-header { border-bottom: 0; }
+.header-preferences { display: flex; align-items: center; gap: .65rem; }
+.header-preferences time { white-space: nowrap; font-size: .8rem; }
+.market-ticker {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding-inline: 3%;
+  border-bottom: 1px solid var(--edge);
+  background: light-dark(#faf9f6, #111923);
+  --quote-up: #087b52;
+  --quote-down: #b82835;
+}
+:root[data-theme="dark"] .market-ticker {
+  --quote-up: #58d9ad;
+  --quote-down: #ff8b94;
+}
+.market-feed {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+}
+.market-feed[data-scroll="manual"] {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.market-track,
+.market-line {
+  display: flex;
+  width: max-content;
+}
+.market-track[data-moving="true"] {
+  animation: market-scroll var(--market-duration) linear infinite;
+}
+.market-feed:hover .market-track,
+.market-track[data-paused="true"] {
+  animation-play-state: paused;
+}
+@keyframes market-scroll {
+  to {
+    transform: translateX(calc(-1 * var(--market-distance)));
+  }
+}
+.market-quote {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding-inline: 8px;
+  border-right: 1px solid var(--edge);
+  white-space: nowrap;
+  line-height: 20px;
+}
+.market-quote small {
+  margin-inline-start: 3px;
+  color: light-dark(#181818, #e5edf5);
+  opacity: 0.65;
+  font-size: 9px;
+}
+.market-up {
+  color: var(--quote-up);
+}
+.market-down {
+  color: var(--quote-down);
+}
+.market-motion {
+  flex: none;
+  justify-content: center;
+  width: 23px;
+  height: 23px;
+  border-radius: 5px;
+  background: light-dark(#efeeeb, #233043);
+}
+.market-category {
+  position: static;
+  opacity: 1;
+  width: auto;
+  max-width: min(135px, 30vw);
+  font-size: 11px;
+  font-weight: 600;
+  color: light-dark(#181818, #e5edf5);
+  background: light-dark(#efeeeb, #233043);
+  border-radius: 5px;
+  padding: 3px 5px;
+}
+.market-credit {
+  color: light-dark(#181818, #e5edf5);
+  background: none;
+  font-size: 10px;
+  font-weight: 700;
+  margin: 0;
+  padding: 2px 0 2px 3px;
+  border-radius: 0;
+}
+
+a.market-quote {
+  margin: 0;
+  padding-block: 0;
+  border-radius: 0;
+  color: inherit;
+  background: none;
+}
+a.market-quote:hover,
+a.market-quote:focus-visible {
+  background: light-dark(#efeeeb, #233043);
+}
+.market-feed:focus-within .market-track {
+  animation-play-state: paused;
+}

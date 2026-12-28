@@ -117,6 +117,14 @@ const radar = scanner(
   (s) => api("/api/monitor", s),
 );
 async function api(path, s, fresh = false) {
+  if (path === "/api/market-movers")
+    return memo("flipnews-market-movers", 60000, async () => {
+      const response = await fetch("https://flipnews.vercel.app/api/market-movers", {
+        signal: AbortSignal.timeout(12000),
+      });
+      if (!response.ok) throw Error("FlipNews unavailable");
+      return response.json();
+    });
   if (path === "/api/radar") return radar.snapshot();
   if (path === "/api/picks")
     return memo("picks", 3600000, () =>
@@ -183,7 +191,7 @@ const server = createServer(async (req, res) => {
   if (path.startsWith("/api/")) {
     if (!quota(req)) return res.writeHead(429).end();
     if (
-      !["/api/picks", "/api/radar"].includes(path) &&
+      !["/api/picks", "/api/radar", "/api/market-movers"].includes(path) &&
       (![
         "/api/chart",
         "/api/info",
