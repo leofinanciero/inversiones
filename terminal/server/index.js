@@ -190,6 +190,24 @@ const server = createServer(async (req, res) => {
     );
   if (path.startsWith("/api/")) {
     if (!quota(req)) return res.writeHead(429).end();
+    if (path === "/api/search") {
+      const query = (u.searchParams.get("q") || "").trim();
+      if (query.length < 2 || query.length > 80) return send(res, "[]");
+      const results = await memo("asset-search:" + query.toLowerCase(), 300000, async () => {
+        const params = new URLSearchParams({ q: query, quotesCount: "10", newsCount: "0" });
+        const response = await get("https://query1.finance.yahoo.com/v1/finance/search?" + params);
+        const data = await response.json();
+        const types = new Set(["EQUITY", "ETF", "INDEX", "CURRENCY", "CRYPTOCURRENCY", "FUTURE", "MUTUALFUND"]);
+        return (data.quotes || []).filter((asset) => valid(asset.symbol || "") && types.has(asset.quoteType))
+          .map((asset) => ({
+            symbol: asset.symbol,
+            name: asset.longname || asset.shortname || asset.symbol,
+            market: asset.exchDisp || asset.quoteType,
+          }));
+      }).catch(() => []);
+      return send(res, JSON.stringify(results));
+    }
+
     if (
       !["/api/picks", "/api/radar", "/api/market-movers"].includes(path) &&
       (![

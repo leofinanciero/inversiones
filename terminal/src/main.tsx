@@ -1,3 +1,4 @@
+import AssetSearch from "./AssetSearch";
 import { tr, locale, DisplayControls, usePreferences } from "./preferences";
 import { request, pages, sample, stream } from "./pages.js";
 import { useState as state, useEffect, useMemo, useRef } from "react";
@@ -191,7 +192,6 @@ function App() {
     [resetView, reset] = state(0),
     [data, D] = state<any>({}),
     [modal, M] = state(""),
-    [query, Q] = state(""),
     [hover, H] = state<any>(),
     [draw, W] = state(false),
     [full, F] = state(false),
@@ -223,8 +223,8 @@ function App() {
     Period(v);
     reset((n) => n + 1);
   }
-  function select(a, fromPicks = false) {
-    a = ticker(a);
+  function select(a, fromPicks = false, yahooSymbol = false) {
+    if (!yahooSymbol) a = ticker(a);
     localStorage.setItem("pulso-selected", a);
     if (!fromPicks) focusPicks((n) => n + 1);
 
@@ -236,7 +236,6 @@ function App() {
     }
     S(a);
     M("");
-    Q("");
   }
   useEffect(() => {
     D({});
@@ -1347,34 +1346,7 @@ function App() {
               </button>
             </h3>
             {modal === "Buscar activo" ? (
-              <>
-                <input
-                  placeholder={tr("Ticker de Yahoo, ej. AMD")}
-                  autoFocus
-                  value={query}
-                  onChange={(e) => Q(e.target.value.toUpperCase())}
-                  onKeyDown={(e) => {
-                    if (
-                      e.key === "Enter" &&
-                      /^[A-Z0-9^][A-Z0-9.^=-]{0,19}$/.test(query)
-                    )
-                      select(query);
-                  }}
-                />
-                {Object.entries(names)
-                  .filter(([k, n]) => (k + n).toUpperCase().includes(query))
-                  .map(([k, n]) => (
-                    <button
-                      className="pair w-full"
-                      key={k}
-                      onClick={() => select(k)}
-                    >
-                      {tr(k)}
-                      <small>{tr(n)}</small>
-                    </button>
-                  ))}
-                <p>{tr("Presiona Enter para consultar otro ticker.")}</p>
-              </>
+              <AssetSearch names={names} select={(symbol) => select(symbol, false, true)} close={() => M("")} />
             ) : modal === "Gestión de riesgo" ? (
               inputs(["Capital", "Riesgo", "Multiplicador", "Objetivo"])
             ) : (

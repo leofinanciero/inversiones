@@ -417,5 +417,8 @@
   "Pausar cotizaciones": "Pause ticker",
   "Cargando cotizaciones": "Loading quotes",
   "Cotizaciones no disponibles": "Quotes unavailable",
-  "Sin cotizaciones en esta categoría": "No quotes in this category"
+  "Sin cotizaciones en esta categoría": "No quotes in this category",
+  "Buscar por nombre o ticker": "Search by name or ticker",
+  "Resultados de activos": "Asset results",
+  "Sin coincidencias. También puedes ingresar un ticker exacto.": "No matches. You can also enter an exact ticker."
 }

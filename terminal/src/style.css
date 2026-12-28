@@ -1789,3 +1789,14 @@ a.market-quote:focus-visible {
 .market-feed:focus-within .market-track {
   animation-play-state: paused;
 }
+
+.asset-option {
+  text-align: left;
+  white-space: normal;
+}
+.asset-option[aria-selected="true"] {
+  background: light-dark(#e2ebf3, #243244);
+}
+.asset-option small {
+  text-align: right;
+}
