@@ -1,3 +1,4 @@
+import LoadingNotice from "./LoadingNotice";
 import { tr, locale } from "./preferences";
 import { request, pages, sample } from "./pages.js";
 import { rankings, lower } from "./view.js";
@@ -184,7 +185,7 @@ export default function Monitor({
       {compare ? (
         <Compare {...{ symbol, data, annual, details, show }} />
       ) : !r ? (
-        <p>{tr(data?.error || "Consultando EDGAR y Yahoo Finance…")}</p>
+        <p>{data?.error ? tr(data.error) : <LoadingNotice label="Consultando EDGAR y Yahoo Finance…" />}</p>
       ) : (
         <>
           <div className="monmeta">

@@ -1,3 +1,4 @@
+import LoadingNotice from "./LoadingNotice";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Pause, Play } from "lucide-react";
 import {
@@ -239,7 +240,7 @@ export function MarketTicker() {
         ) : (
           <span>
             {!movers && !moversUnavailable
-              ? t("Cargando cotizaciones")
+              ? <LoadingNotice label="Cargando cotizaciones" />
               : moversUnavailable
                 ? t("Cotizaciones no disponibles")
                 : t("Sin cotizaciones en esta categoría")}

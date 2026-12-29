@@ -1800,3 +1800,24 @@ a.market-quote:focus-visible {
 .asset-option small {
   text-align: right;
 }
+
+.loading-notice {
+  display: inline-flex;
+  align-items: center;
+  gap: .5em;
+  color: var(--mint);
+}
+.loading-spinner {
+  width: .9em;
+  height: .9em;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  animation: pulso-loading .8s linear infinite;
+}
+@keyframes pulso-loading {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loading-spinner { animation: none; }
+}

@@ -1,3 +1,4 @@
+import LoadingNotice from "./LoadingNotice";
 import { tr, locale } from "./preferences";
 import { request, pages as demo } from "./pages.js";
 import { useEffect, useState, useMemo } from "react";
@@ -850,12 +851,9 @@ export default function Picks({
         </table>
         {!data.length && (
           <p>
-            {tr(
-              error ||
-                (!rows.length
-                  ? "Abriendo archivo…"
-                  : "Sin coincidencias. Cambia la búsqueda o el filtro."),
-            )}
+            {!rows.length && !error
+              ? <LoadingNotice />
+              : tr(error || "Sin coincidencias. Cambia la búsqueda o el filtro.")}
           </p>
         )}
       </div>

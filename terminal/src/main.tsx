@@ -1,3 +1,4 @@
+import LoadingNotice from "./LoadingNotice";
 import AssetSearch from "./AssetSearch";
 import { tr, locale, DisplayControls, usePreferences } from "./preferences";
 import { request, pages, sample, stream } from "./pages.js";
@@ -767,7 +768,7 @@ function App() {
             </button>
           </div>
           <div className="legend">
-            {tr(
+            {!data.error && !x.time ? <LoadingNotice /> : tr(
               data.error ||
                 (data.demo && t !== "1D"
                   ? "Sin " + t + " · histórico diario"
@@ -1087,11 +1088,9 @@ function App() {
               <div className="pair">
                 <b>
                   {s} ·{" "}
-                  {tr(
-                    info.count == null
-                      ? info.error || "Consultando informes…"
-                      : info.count + " de 11 campos",
-                  )}
+                  {info.count == null && !info.error
+                    ? <LoadingNotice label="Consultando informes…" />
+                    : tr(info.count == null ? info.error : info.count + " de 11 campos")}
                 </b>
               </div>
               {info.updated && (
@@ -1161,8 +1160,9 @@ function App() {
                     feed.at
                       ? "Consulta " +
                           new Date(feed.at).toLocaleTimeString(locale())
-                      : "Consultando…",
-                  )}{" "}
+                      : feed.error || "",
+                  )}
+                  {!feed.at && !feed.error && <LoadingNotice />}{" "}
                   {tr("· cada 30 s")}
                 </span>
               </div>
