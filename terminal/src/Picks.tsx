@@ -144,6 +144,7 @@ export default function Picks({
   choose,
   navigate,
   news,
+  visible,
 }) {
   const [extra, Extra] = useState<string[]>(() =>
     JSON.parse(localStorage.getItem("picks-extra") || "[]"),
@@ -177,7 +178,7 @@ export default function Picks({
     X("");
   }
   useEffect(() => {
-    if (!auto) return;
+    if (!auto || !visible) return;
     let active = true,
       timer;
     async function sync() {
@@ -199,7 +200,7 @@ export default function Picks({
       active = false;
       clearTimeout(timer);
     };
-  }, [auto]);
+  }, [auto, visible]);
 
   useEffect(() => {
     let stopped = false,
@@ -363,7 +364,7 @@ export default function Picks({
   const data = base.slice(index * pageSize, (index + 1) * pageSize);
   const ids = data.map((a) => a.D).join("|");
   useEffect(() => {
-    if (!ids || !auto || original) return;
+    if (!visible || !ids || !auto || original) return;
     const ctrl = new AbortController();
     let stopped = false;
     const get = async (path, s) =>
@@ -419,9 +420,9 @@ export default function Picks({
       clearTimeout(priceTimer);
       clearTimeout(reportTimer);
     };
-  }, [ids, auto, original, focus]);
+  }, [ids, auto, original, focus, visible]);
   useEffect(() => {
-    if (!expand || original || !auto || demo) return;
+    if (!visible || !expand || original || !auto || demo) return;
     const abort = new AbortController();
     request("/api/monitor?symbol=" + encodeURIComponent(ticker(expand)), {
       signal: abort.signal,
@@ -436,7 +437,7 @@ export default function Picks({
       })
       .catch(() => {});
     return () => abort.abort();
-  }, [expand, auto, original, focus]);
+  }, [expand, auto, original, focus, visible]);
   const latest = Math.max(0, ...data.map((a) => a.checked || 0));
   function filter(bucket) {
     B(bucket);
@@ -446,8 +447,6 @@ export default function Picks({
   }
   function changeMode(m) {
     M(m);
-    Sort("");
-    P(0);
   }
   const exact = universe.find((a) => ticker(a.D) === selected);
   const candidate = query.trim().toUpperCase() || selected;

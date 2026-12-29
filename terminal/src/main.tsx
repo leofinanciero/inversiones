@@ -198,6 +198,7 @@ function App() {
     [tab, B] = state(
       location.search === "?monitor" ? "Monitor" : "Indicadores",
     ),
+    [picksVisited, setPicksVisited] = state(false),
     [months, Y] = state(6),
     [notice, N] = state(""),
     [sound, A] = state(false),
@@ -214,6 +215,10 @@ function App() {
     [alerts, Z] = persist("alerts", []);
   const key = s + "|" + t,
     lines = useMemo(() => levels[key] || [], [levels, key]);
+  useEffect(() => {
+    if (tab === "PICKS") setPicksVisited(true);
+  }, [tab]);
+
   function selectPeriod(v) {
     if (v !== "Reciente" && t !== "1D") {
       D({});
@@ -982,23 +987,26 @@ function App() {
               ))}
             </nav>
           )}
-          {tab === "PICKS" && (
-            <Picks
-              selected={s}
-              news={feed.symbol === s ? feed.items : undefined}
-              focus={focus}
-              choose={(a) => select(a, true)}
-              navigate={(a, v) => {
-                select(a);
-                go(v);
-              }}
-              open={(a) => {
-                select(a);
-                B("Indicadores");
-                selectPeriod("1 año");
-                window.scrollTo(0, 0);
-              }}
-            />
+          {(picksVisited || tab === "PICKS") && (
+            <div hidden={tab !== "PICKS"}>
+              <Picks
+                visible={tab === "PICKS"}
+                selected={s}
+                news={feed.symbol === s ? feed.items : undefined}
+                focus={focus}
+                choose={(a) => select(a, true)}
+                navigate={(a, v) => {
+                  select(a, true);
+                  go(v);
+                }}
+                open={(a) => {
+                  select(a, true);
+                  B("Indicadores");
+                  selectPeriod("1 año");
+                  window.scrollTo(0, 0);
+                }}
+              />
+            </div>
           )}
           {tab === "Monitor" && (
             <Monitor
